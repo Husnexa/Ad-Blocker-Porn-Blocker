@@ -25,6 +25,8 @@ namespace AdBlocker.Pages;
 public sealed class PageServer : IAsyncDisposable
 {
     public const string ProxyFile = "/ad-blocker-ghost.pac";
+    /// <summary>The whole path of the proxy file. A path that cannot be guessed keeps the sites in it from others.</summary>
+    public string ProxyPath { get; set; } = ProxyFile;
     private const string HostKey = "ghost.host", WhyKey = "ghost.why";
     private static readonly HashSet<string> OnlyForOneHop = new(StringComparer.OrdinalIgnoreCase)
         { "Connection", "Keep-Alive", "Proxy-Connection", "Proxy-Authorization", "Proxy-Authenticate", "Transfer-Encoding", "TE", "Trailer", "Upgrade", "Host" };
@@ -70,6 +72,7 @@ public sealed class PageServer : IAsyncDisposable
         _web = new HttpMessageInvoker((pretend ?? (real => real))(new SocketsHttpHandler
         {
             AllowAutoRedirect = false, UseCookies = false, UseProxy = false, AutomaticDecompression = DecompressionMethods.None,
+            SslOptions = { RemoteCertificateValidationCallback = MayBeOpened },
             EnableMultipleHttp2Connections = true, InitialHttp2StreamWindowSize = 4 * 1024 * 1024, PooledConnectionIdleTimeout = TimeSpan.FromSeconds(60), ConnectTimeout = TimeSpan.FromSeconds(15),
             ConnectCallback = async (context, stop) => new NetworkStream(await Connect(context.DnsEndPoint.Host, context.DnsEndPoint.Port, stop), true),
         }));
@@ -91,8 +94,8 @@ public sealed class PageServer : IAsyncDisposable
                 listen.Use(next => connection => Greet(connection, next));
                 listen.UseHttps(new HttpsConnectionAdapterOptions
                 {
-                    ServerCertificateSelector = (connection, name) =>
-                        _authority.For(name ?? (string)connection!.Items[HostKey]!),
+                    ServerCertificateSelector = (connection, _) =>
+                        _authority.For((string)connection!.Items[HostKey]!),
                 });
             });
         });
@@ -107,6 +110,10 @@ public sealed class PageServer : IAsyncDisposable
         await _app.StartAsync();
         Port = new Uri(_app.Urls.First()).Port;
     }
+
+    /// <summary>Only what Windows trusts itself. A site whose certificate names a bank is not opened either; the browser then goes there itself.</summary>
+    private static bool MayBeOpened(object sender, System.Security.Cryptography.X509Certificates.X509Certificate? site, System.Security.Cryptography.X509Certificates.X509Chain? chain, System.Net.Security.SslPolicyErrors errors) =>
+        errors == System.Net.Security.SslPolicyErrors.None && !LeaveAlone.IsBank(site?.Subject);
 
     /// <summary>
     /// Tells browsers what goes through here. "DIRECT" at the end means: if this program is gone, go on without it.
@@ -131,7 +138,7 @@ public sealed class PageServer : IAsyncDisposable
             using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             if (await ReadHead(connection.Transport.Input, wait.Token) is not { } head) return;
             var words = head.Split("\r\n")[0].Split(' ');
-            if (words is ["GET", var file, _] && file.EndsWith(ProxyFile, StringComparison.Ordinal))
+            if (words is ["GET", var file, _] && file == ProxyPath)
             {
                 var pac = Pac();
                 await Say(connection, $"HTTP/1.1 200 OK\r\nContent-Type: application/x-ns-proxy-autoconfig\r\nContent-Length: {pac.Length}\r\nConnection: close\r\n\r\n{pac}");
@@ -144,10 +151,11 @@ public sealed class PageServer : IAsyncDisposable
                 return;
             }
             var host = target[..colon].Trim('[', ']').ToLowerInvariant();
-            if (await _isBlocked(host, wait.Token))
+            var isLook = host == Cleaner.LookHost;
+            if (!isLook && await _isBlocked(host, wait.Token))
             {
                 // The browser gets an answer from here: a page that says who blocked it, or an empty advert file.
-                if (On && port == 443 && Reason is not null && connection.RemoteEndPoint is IPEndPoint asker && _isBrowser(asker))
+                if (On && port == 443 && Reason is not null && connection.RemoteEndPoint is IPEndPoint asker && _isBrowser(asker) && await _authority.Prepare(host))
                 {
                     var why = await Reason(host, AdultBlocked);
                     await Say(connection, "HTTP/1.1 200 OK\r\n\r\n");
@@ -158,7 +166,7 @@ public sealed class PageServer : IAsyncDisposable
                 await Say(connection, "HTTP/1.1 403 Blocked\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
                 return;
             }
-            if (!On || port != 443 || _leave.Covers(host) || (!AdultBlocked && AdultPosts.IsOnlyMedia(host)) || connection.RemoteEndPoint is not IPEndPoint from || !_isBrowser(from))
+            if (!On || port != 443 || _leave.Covers(host) || (!AdultBlocked && AdultPosts.IsOnlyMedia(host)) || connection.RemoteEndPoint is not IPEndPoint from || !_isBrowser(from) || !await _authority.Prepare(host))
             {
                 await Tunnel(connection, host, port, wait.Token);
                 return;
@@ -265,19 +273,26 @@ public sealed class PageServer : IAsyncDisposable
             else await SayBlocked(context, host, (Why)why!);
             return;
         }
+        if (host == Cleaner.LookHost)
+        {
+            await LookAtFrame(context);
+            return;
+        }
+        // Pages opened before an update still send frames to the site itself. They must not get there.
+        if (request.Path.Value?.StartsWith(Cleaner.OldLook, StringComparison.Ordinal) == true)
+        {
+            context.Response.StatusCode = 410;
+            return;
+        }
         // A browser may use one connection for several names of a site, but never for one that is left alone.
         if (host.Length == 0 || _leave.Covers(host))
         {
+            context.Connection.RequestClose();
             context.Response.StatusCode = 421; // ask again on a connection of its own
             return;
         }
         var kind = request.Headers["Sec-Fetch-Dest"].ToString();
         var isPage = request.Method == "GET" && kind is "document" or "iframe" or "frame";
-        if (request.Path.Value?.StartsWith(Cleaner.LookStart, StringComparison.Ordinal) == true)
-        {
-            await LookAtFrame(context);
-            return;
-        }
         // Pictures are looked at while the 18+ switch is on, once for each address.
         var mayShow = AdultBlocked && request.Method == "GET" && kind is "image" or "empty" or "document" && !IsLeftAlone(request.Headers.Referer.ToString());
         var address = host + RawTarget(context);
@@ -307,7 +322,7 @@ public sealed class PageServer : IAsyncDisposable
             if (mayShow && kind == "image" && seen is null && name is "If-None-Match" or "If-Modified-Since") continue;
             if (mayShow && kind == "image" && name.Equals("Accept", StringComparison.OrdinalIgnoreCase))
             {
-                message.Headers.TryAddWithoutValidation(name, values.ToString().Replace("image/avif,", "").Replace("image/jxl,", ""));
+                message.Headers.TryAddWithoutValidation(name, Watcher.Readable(values.ToString()));
                 continue;
             }
             var one = name.Equals("Cookie", StringComparison.OrdinalIgnoreCase) ? [string.Join("; ", values.ToArray())] : values.ToArray();
@@ -333,7 +348,9 @@ public sealed class PageServer : IAsyncDisposable
             if (context.RequestAborted.IsCancellationRequested) return;
             // Also a wrong certificate ends here. The browser then goes there itself and shows its own warning.
             _leave.Learn(host, e.InnerException is not System.Security.Authentication.AuthenticationException);
-            AskAgain(context, isPage);
+            // A form can be sent once more only if nothing of it has left yet.
+            var nothingSent = e is HttpRequestException { HttpRequestError: HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError or HttpRequestError.NameResolutionError };
+            AskAgain(context, isPage || (nothingSent && kind is "document" or "iframe" or "frame"));
             return;
         }
         using (answer)
@@ -386,6 +403,8 @@ public sealed class PageServer : IAsyncDisposable
             if (mayShow && seen is null && answer.StatusCode == HttpStatusCode.OK && encoding.Length == 0 && type?.MediaType is "image/jpeg" or "image/jpg" or "image/pjpeg" or "image/png" or "image/webp" or "image/gif" or "image/bmp" or "image/avif"
                 && answer.Content.Headers.ContentLength is null or (> 1500 and < LargestPicture))
             {
+                // Many large pictures at once wait at the site, not in the memory of this PC.
+                using var room = await Watcher.Room(answer.Content.Headers.ContentLength, context.RequestAborted);
                 var (file, all) = await ReadAll(body, LargestPicture, context.RequestAborted);
                 if (all && await Watcher.IsAdult(file, address, AdultPosts.IsPostedByAnyone(host), context.RequestAborted))
                 {
@@ -403,7 +422,7 @@ public sealed class PageServer : IAsyncDisposable
         }
     }
 
-    /// <summary>"1" for a frame that shows a naked person or sex. The site never gets this request.</summary>
+    /// <summary>"1" for a frame that shows a naked person or sex. The name it is sent to exists only here, so without this program it goes nowhere.</summary>
     private async Task LookAtFrame(HttpContext context)
     {
         var (request, response) = (context.Request, context.Response);
@@ -411,7 +430,7 @@ public sealed class PageServer : IAsyncDisposable
         if (request.Headers.Origin.ToString() is { Length: > 0 } origin) response.Headers.AccessControlAllowOrigin = origin;
         if (request.Method != "POST" || request.Path.Value != Cleaner.LookPath) { response.StatusCode = 410; return; }
         var (frame, all) = await ReadAll(request.Body, 400 * 1024, context.RequestAborted);
-        var adult = all && AdultBlocked && await Watcher.IsAdult(frame, null, AdultPosts.IsPostedByAnyone(request.Host.Host), context.RequestAborted);
+        var adult = all && AdultBlocked && await Watcher.IsAdult(frame, null, AdultPosts.IsPostedByAnyone(request.QueryString.Value?.TrimStart('?') ?? ""), context.RequestAborted);
         response.ContentType = "text/plain";
         await response.WriteAsync(adult ? "1" : "0", context.RequestAborted);
     }
@@ -476,6 +495,7 @@ public sealed class PageServer : IAsyncDisposable
         var response = context.Response;
         response.Headers.Remove("Content-Encoding");
         response.Headers.Remove("Content-Length");
+        response.Headers.Remove("Content-Security-Policy-Report-Only"); // it would tell the site about the style
         string? nonce = null;
         if (!listsAdverts && response.Headers.ContentSecurityPolicy is { Count: > 0 } rules)
         {
@@ -484,12 +504,14 @@ public sealed class PageServer : IAsyncDisposable
             if (AdultBlocked || (YouTube && Cleaner.IsYouTube(host)))
                 changed = changed.Select(c => (Cleaner.OpenFor(c.Rule, made, "script"), c.UsesNonce) is var (more, used) ? (more.Rule, more.UsesNonce || used) : c).ToArray();
             if (changed.Any(c => c.UsesNonce)) nonce = made;
-            response.Headers.ContentSecurityPolicy = changed.Select(c => c.Rule).ToArray();
+            response.Headers.ContentSecurityPolicy = changed.Select(c => AdultBlocked ? Cleaner.MayAskHere(c.Rule) : c.Rule).ToArray();
         }
 
         var popups = StopPopups && !listsAdverts && Cleaner.MayOpenAdverts(host, response.Headers.ContentSecurityPolicy);
         var clean = YouTube && Cleaner.IsYouTube(host);
         var styled = listsAdverts;
+        var bank = listsAdverts || AdultPosts.IsPostedByAnyone(host) ? null : new BankPage(context.Request.Path.Value is null or "" or "/");
+        var noAvif = AdultBlocked && !listsAdverts && !Watcher.ReadsAvif;
         var buffer = new byte[64 * 1024];
         var held = 0; // bytes at the start of the buffer that wait for what comes next
         while (true)
@@ -497,6 +519,8 @@ public sealed class PageServer : IAsyncDisposable
             var got = await plain.ReadAsync(buffer.AsMemory(held), context.RequestAborted);
             var length = held + got;
             if (clean) Cleaner.RemoveYouTubeAdverts(buffer.AsSpan(0, length));
+            if (noAvif) Cleaner.RemoveAvif(buffer.AsSpan(0, length));
+            bank?.Read(buffer.AsSpan(held, got));
             ReadOnlyMemory<byte> ready = buffer.AsMemory(0, length);
             if (!styled)
             {
@@ -506,12 +530,16 @@ public sealed class PageServer : IAsyncDisposable
                 ready = page;
             }
             // A name can lie across two parts, so the last few bytes wait.
-            held = got > 0 && clean ? Math.Min(Cleaner.LongestName, length) : 0;
+            held = got > 0 && (clean || noAvif) ? Math.Min(Cleaner.LongestName, length) : 0;
             await response.Body.WriteAsync(ready[..^held], context.RequestAborted);
             if (got == 0) break;
             buffer.AsSpan(length - held, held).CopyTo(buffer);
         }
         Interlocked.Increment(ref _cleaned);
+        if (bank?.Found != true) return;
+        // From here on the browser goes there itself.
+        _leave.LearnBank(host);
+        context.Connection.RequestClose();
     }
 
     /// <summary>The next connection to this site is passed through, so the browser only has to try once more.</summary>

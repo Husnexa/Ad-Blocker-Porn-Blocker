@@ -5,7 +5,7 @@ namespace AdBlocker.Service;
 
 /// <summary>
 /// The part that starts with Windows and has the right to change the DNS setting.
-/// "--put-back" only restores the old setting; the uninstaller calls it in case the service could not.
+/// "--forget" destroys the key of the certificates, and "--put-back" only restores the old setting; the uninstaller calls it in case the service could not.
 /// </summary>
 static class Program
 {
@@ -14,8 +14,7 @@ static class Program
     private const int AcceptStop = 1, AcceptShutdown = 4;
     private const int ControlStop = 1, ControlInterrogate = 4, ControlShutdown = 5;
 
-    private static readonly string Data =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "AdBlockerGhost");
+    private static readonly string Data = ServiceSigner.Folder;
     private static readonly ManualResetEventSlim End = new();
     private static nint _handle;
 
@@ -23,7 +22,12 @@ static class Program
     {
         if (args is ["--put-back"])
         {
-            Keeper.PutBack(Data, new WindowsDnsStore());
+            PutBack();
+            return 0;
+        }
+        if (args is ["--forget"])
+        {
+            RootKey.Forget(ServiceSigner.KeyName, true);
             return 0;
         }
         fixed (char* name = Name)
@@ -47,19 +51,24 @@ static class Program
         {
             code = 1;
             Log(e);
-            try { Keeper.PutBack(Data, new WindowsDnsStore()); } catch (Exception again) { Log(again); }
+            try { PutBack(); } catch (Exception again) { Log(again); }
         }
         Tell(Stopped, code);
     }
 
+    // Without a folder that can be trusted, every adapter goes back to automatic.
+    private static void PutBack() => Keeper.PutBack(OwnFolder.IsOurs(Data) ? Data : Path.Combine(AppContext.BaseDirectory, "nothing"), new WindowsDnsStore());
+
     private static async Task Run()
     {
+        OwnFolder.Make(Data);
         await using var keeper = new Keeper(Data, new WindowsDnsStore());
         var lists = Path.Combine(AppContext.BaseDirectory, "lists");
         var adult = Path.Combine(lists, "adult", "sites.bin");
         await keeper.Start(Directory.GetFiles(lists), File.Exists(adult) ? adult : null);
         using var stop = new CancellationTokenSource();
-        var listening = Pipe.Listen(keeper.Blocker, Pipe.Name, stop.Token);
+        var listening = Pipe.Listen(keeper.Blocker, Pipe.Name, stop.Token, new RootKey(ServiceSigner.KeyName, Data, true),
+            program => program.Equals(Path.Combine(AppContext.BaseDirectory, "AdBlocker.Pages.exe"), StringComparison.OrdinalIgnoreCase));
         // Reading the list needs memory only once.
         GC.Collect(2, GCCollectionMode.Aggressive, true, true);
         Tell(Running);
@@ -94,10 +103,10 @@ static class Program
     {
         try
         {
-            Directory.CreateDirectory(Data);
+            OwnFolder.Make(Data);
             File.WriteAllText(Path.Combine(Data, "last-error.txt"), $"{DateTime.Now:u} {e}");
         }
-        catch (IOException) { }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { }
     }
 
     [StructLayout(LayoutKind.Sequential)]

@@ -148,6 +148,70 @@ turn.TurnOn();
 pretend.Adapters["hand"] = pretend.Adapters["hand"] with { ByHand = ["8.8.8.8"] };
 turn.TurnOff();
 Check("setting: a change by the user is left alone", pretend.Adapters["hand"].ByHand.SequenceEqual(["8.8.8.8"]));
+
+// An adapter that is switched off when the app goes, and the IPv6 side of one
+pretend.Adapters.Clear();
+pretend.Adapters["wifi"] = new("wifi", ["9.9.9.9"], ["192.168.1.1"]);
+pretend.Adapters["lan"] = new("lan", [], ["10.0.0.1"]);
+pretend.Adapters["lan|6"] = new("lan|6", [], ["fe80::1"], true, true);
+pretend.Adapters["bare|6"] = new("bare|6", [], [], true, true);
+turn = new DnsSwitch(pretend, file);
+turn.TurnOn(true);
+Check("setting: IPv6 asks the blocker too, but only where there is a server", pretend.Adapters["lan|6"].ByHand.SequenceEqual(["::1"]) && pretend.Adapters["bare|6"].ByHand.Length == 0);
+Check("setting: IPv6 servers are not asked by the blocker", turn.Upstreams().Select(u => u.Address.ToString()).SequenceEqual(["9.9.9.9", "10.0.0.1"]));
+pretend.Adapters["wifi"] = pretend.Adapters["wifi"] with { Up = false };
+turn.TurnOn(true);
+Check("setting: an adapter that is off is not a way out", turn.Upstreams().Select(u => u.Address.ToString()).SequenceEqual(["10.0.0.1"]));
+turn.TurnOff();
+Check("setting: an adapter that is off is put back too", pretend.Adapters["wifi"].ByHand.SequenceEqual(["9.9.9.9"]));
+Check("setting: IPv6 is put back", pretend.Adapters["lan|6"].ByHand.Length == 0 && !turn.IsSaved);
+turn.TurnOff();
+Check("setting: putting back twice does no harm", !turn.IsSaved);
+turn.TurnOn(true); turn.TurnOn(false);
+Check("setting: without IPv6 in the blocker it is left alone", pretend.Adapters["lan|6"].ByHand.Length == 0);
+pretend.Adapters.Remove("wifi"); pretend.Adapters.Remove("bare|6");
+pretend.Adapters["lan"] = new("lan", [], []);
+Check("setting: servers with IPv6 are used where there are no others", turn.Upstreams().Select(u => u.Address.ToString()).SequenceEqual(["fe80::1"]));
+turn.TurnOn(true);
+Check("setting: and the old one stays second there", pretend.Adapters["lan|6"].ByHand.SequenceEqual(["::1", "fe80::1"]));
+pretend.Adapters["lan|6"] = pretend.Adapters["lan|6"] with { FromRouter = ["2001:db8::5"] };
+turn.AskRouterAgain();
+Check("setting: another such network has its own servers", turn.Upstreams().Select(u => u.Address.ToString()).SequenceEqual(["2001:db8::5"]));
+turn.TurnOn(true); turn.TurnOff();
+Check("setting: such a network is put back too", pretend.Adapters["lan|6"].ByHand.Length == 0);
+
+// The IPv6 door of the server, and a DNS server that never answers
+if (server.HearsV6)
+{
+    using var client = new UdpClient(AddressFamily.InterNetworkV6);
+    client.Connect(IPAddress.IPv6Loopback, server.Address.Port);
+    await client.SendAsync(Query("ads.example.com", 1));
+    using var wait = new CancellationTokenSource(3000);
+    Check("server: answers on IPv6", Answers((await client.ReceiveAsync(wait.Token)).Buffer) == 1);
+}
+else Console.WriteLine("     no IPv6 here");
+using (var mute = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+await using (var two = new DnsServer(rules, [(IPEndPoint)mute.Client.LocalEndPoint!, upstream], 0))
+{
+    await Task.WhenAll(two.Answer(Query("example.com", 1)), two.Answer(Query("example.net", 1)), two.Answer(Query("example.org", 1)));
+    clock.Restart();
+    var fast = await two.Answer(Query("www.example.com", 1));
+    Check($"server: a silent DNS server is not waited for again ({clock.ElapsedMilliseconds} ms)", Answers(fast!) > 0 && clock.ElapsedMilliseconds < 1500);
+}
+
+// A damaged list of 18+ sites
+var damaged = Path.Combine(folder, "sites.bin");
+File.WriteAllText(damaged, "abc");
+await using (var some = new Blocker(Path.Combine(folder, "choices.json")))
+{
+    some.UseAdultFile(damaged);
+    some.BlockAdult(true);
+    Check("18+: a damaged list is not called working", !some.AdultBlocked);
+    PackedSet.Write(["adult.test"], damaged);
+    some.BlockAdult(true);
+    Check("18+: a good one is", some.AdultBlocked && some.IsBlocked("www.adult.test"));
+}
+failures += await KeyTest.Run();
 Directory.Delete(folder, true);
 Console.WriteLine("read only, this PC: " + string.Join("; ", new WindowsDnsStore().Read()
     .Select(a => $"by hand [{string.Join(", ", a.ByHand)}], router [{string.Join(", ", a.FromRouter)}]")));

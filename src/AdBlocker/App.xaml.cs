@@ -73,6 +73,7 @@ public partial class App : Application
         daily.Tick += async (_, _) => { if (_options.LookForUpdates) await _updates.LookIfDue(); };
         daily.Start();
         _updates.Changed += TellUpdate;
+        UpdateWatch.ForgetOld();
         if (_options.LookForUpdates) _ = _updates.LookIfDue();
 
         Card NewCard() => new(ghost, _options, _updates, OptionsChanged, OpenWindow);

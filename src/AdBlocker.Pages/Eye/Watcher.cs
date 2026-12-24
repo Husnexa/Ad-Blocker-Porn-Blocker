@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Windows;
@@ -10,7 +11,14 @@ namespace AdBlocker.Pages.Eye;
 public sealed class Watcher
 {
     private const int Most = 20_000, SmallestSide = 100;
-    private readonly BlockingCollection<(byte[] File, string? Address, bool Strict, TaskCompletionSource<bool> Said)> _waiting = new(400);
+    private sealed class Look(byte[] file, string? address, bool strict)
+    {
+        public byte[]? File = file; // taken away when nobody waits for it any more
+        public readonly string? Address = address;
+        public readonly bool Strict = strict;
+        public readonly TaskCompletionSource<bool> Said = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+    private readonly BlockingCollection<Look> _waiting = new(400);
     private readonly ConcurrentDictionary<string, bool> _known = new(StringComparer.Ordinal);
     private int _started;
 
@@ -30,17 +38,71 @@ public sealed class Watcher
         if (Interlocked.Exchange(ref _started, 1) == 0)
             for (var i = 0; i < Math.Clamp(Environment.ProcessorCount / 4, 1, 2); i++)
                 new Thread(Work) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "eye" }.Start();
-        var said = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!_waiting.TryAdd((file, address, strict, said))) return false;
+        var look = new Look(file, address, strict);
+        if (!_waiting.TryAdd(look)) return false;
         bool adult;
-        try { adult = await said.Task.WaitAsync(TimeSpan.FromSeconds(8), stop); }
+        try { adult = await look.Said.Task.WaitAsync(TimeSpan.FromSeconds(8), stop); }
         catch (TimeoutException) { return false; }
+        finally { look.File = null; }
         if (address is not null)
         {
             if (_known.Count >= Most) _known.Clear();
             _known[address] = adult;
         }
         return adult;
+    }
+
+    private const long LargestRoom = 96 * 1024 * 1024;
+    private long _taken;
+
+    /// <summary>Waits until there is room in memory for one more picture. Give it back by disposing it.</summary>
+    public async Task<IDisposable> Room(long? size, CancellationToken stop)
+    {
+        var wanted = size ?? 1024 * 1024;
+        while (Interlocked.Add(ref _taken, wanted) > LargestRoom && _taken != wanted)
+        {
+            Interlocked.Add(ref _taken, -wanted);
+            await Task.Delay(30, stop);
+        }
+        return new Place(() => Interlocked.Add(ref _taken, -wanted));
+    }
+
+    private sealed class Place(Action leave) : IDisposable { public void Dispose() => leave(); }
+
+    /// <summary>
+    /// False on a Windows without the part for WebP pictures. Sites are then asked for the older kinds, which are quicker, and
+    /// what comes as WebP all the same is opened by <see cref="WebP"/>.
+    /// </summary>
+    public static bool ReadsWebp { get; set; } = CanRead("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==");
+
+    /// <summary>False on most Windows without an extra from the store. Pages are then kept from offering such pictures.</summary>
+    public static bool ReadsAvif { get; set; } = CanRead("AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAATAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAAQAAAAEAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAbbWRhdAoGGAz/2wCAMgkfAAAAWAAAQAU=");
+
+    public static bool IsAvif(ReadOnlySpan<byte> file) => file.Length > 12 && (file[4..12].SequenceEqual("ftypavif"u8) || file[4..12].SequenceEqual("ftypavis"u8));
+
+    /// <summary>Its size stands behind the word "ispe". There can be several, such as one for each tile.</summary>
+    public static bool IsSmallAvif(ReadOnlySpan<byte> file)
+    {
+        var found = false;
+        for (int at; (at = file.IndexOf("ispe"u8)) >= 0 && file.Length >= at + 16; file = file[(at + 16)..])
+        {
+            found = true;
+            if (BinaryPrimitives.ReadUInt32BigEndian(file[(at + 8)..]) >= SmallestSide && BinaryPrimitives.ReadUInt32BigEndian(file[(at + 12)..]) >= SmallestSide) return false;
+        }
+        return found;
+    }
+
+    /// <summary>The kinds of pictures a browser asks for, without those that cannot be opened here.</summary>
+    public static string Readable(string accept)
+    {
+        accept = accept.Replace("image/avif,", "").Replace("image/jxl,", "");
+        return ReadsWebp ? accept : accept.Replace("image/webp,", "");
+    }
+
+    private static bool CanRead(string picture)
+    {
+        try { return BitmapFrame.Create(new MemoryStream(Convert.FromBase64String(picture)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).PixelWidth > 0; }
+        catch (Exception e) when (e is NotSupportedException or IOException or System.Runtime.InteropServices.COMException or InvalidOperationException or ArgumentException) { return false; }
     }
 
     private Vit? _judge; // one for all threads, and only one picture at a time
@@ -55,17 +117,24 @@ public sealed class Watcher
             // With nothing to look at for a while, the memory is given back.
             if (!_waiting.TryTake(out var next, net is null ? Timeout.Infinite : 15_000))
             {
-                (net, dots, picture) = (null, null, null);
+                (net, dots, picture, next) = (null, null, null, null);
                 lock (_waiting) _judge = null;
                 GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
                 continue;
             }
-            var (file, address, strict, said) = next;
+            var (file, address, strict, said) = (next.File, next.Address, next.Strict, next.Said);
+            if (file is null) continue; // the browser has gone on without an answer
             net ??= new Net();
             dots ??= new byte[Vit.Side * Vit.Side * 4];
             picture ??= new float[Vit.Side * Vit.Side * 3];
-            try { said.TrySetResult(Open(file, dots, picture, Net.Side) && (GreenIsAdult ? picture[1] > 0.4f && picture[0] < 0.3f : Judge(net, file, dots, picture, strict, address))); }
-            catch (Exception e) when (e is NotSupportedException or IOException or ArgumentException or InvalidOperationException or OverflowException or FormatException or System.Runtime.InteropServices.COMException or OutOfMemoryException)
+            try
+            {
+                // Asked for by nobody, but some sites send it. What cannot be checked is not shown, except signs and buttons.
+                if (!ReadsAvif && IsAvif(file)) { said.TrySetResult(!IsSmallAvif(file)); continue; }
+                if (!ReadsWebp && WebP.Is(file)) file = WebP.ToBmp(file);
+                said.TrySetResult(Open(file, dots, picture, Net.Side) && (GreenIsAdult ? picture[1] > 0.4f && picture[0] < 0.3f : Judge(net, file, dots, picture, strict, address)));
+            }
+            catch (Exception e) when (e is NotSupportedException or IOException or InvalidDataException or ArgumentException or InvalidOperationException or OverflowException or FormatException or System.Runtime.InteropServices.COMException or OutOfMemoryException)
             {
                 said.TrySetResult(false);
             }

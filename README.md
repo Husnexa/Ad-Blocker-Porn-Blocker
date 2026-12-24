@@ -37,8 +37,8 @@ More help: [the guide](docs/GUIDE.md).
 ## How it works, and your privacy
 
 - A small DNS service on your PC answers "nowhere" for names on the block lists. Everything else goes to your usual DNS server.
-- To clean pages in Chrome and Edge, a local proxy opens encrypted pages **on your PC only**. For that the setup asks to add a certificate that is made on your PC. Its key never leaves your PC. You can switch page cleaning off.
-- Banks, payments, sign-ins, health sites and private messages are passed through unopened.
+- To clean pages in Chrome and Edge, a local proxy opens encrypted pages **on your PC only**. For that the setup asks to add a certificate that is made on your PC. Its key is held by the service, never leaves your PC, and is destroyed when you remove the app. You can switch page cleaning off.
+- Known banks, payment, sign-in, health and private message sites are passed through unopened: about 200 by name, others by words in their address, by the owner in their certificate, or by their first page or sign-in page once it has been opened. Add any site you want to keep closed from the start under **Leave alone**.
 - No account, no telemetry. The app asks GitHub for updates and sends nothing about you with it.
 - Removing the app also removes its data, its certificate and its network settings.
 

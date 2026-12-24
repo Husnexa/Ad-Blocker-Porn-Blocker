@@ -37,8 +37,8 @@ static class KeeperTest
         Check("pipe: undo", state is { Choices: [] } && keeper.Blocker.IsBlocked("securepubads.g.doubleclick.net"));
         state = await Pipe.Ask(new("format-disk", "c:"), pipe);
         Check("pipe: an unknown wish changes nothing", state is { On: true, Choices: [] });
-        var many = await Task.WhenAll(Enumerable.Range(0, 30).Select(_ => Pipe.Ask(new("look"), pipe)));
-        Check("pipe: 30 at once", many.All(s => s is not null));
+        var many = await Task.WhenAll(Enumerable.Range(0, 60).Select(_ => Pipe.Ask(new("look"), pipe)));
+        Check("pipe: 60 at once, more than it takes at a time", many.All(s => s is not null));
 
         stop.Cancel();
         await listening;

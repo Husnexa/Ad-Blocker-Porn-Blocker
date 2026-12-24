@@ -50,6 +50,12 @@ public static partial class Cleaner
         ("\"adBreakHeartbeatParams\""u8.ToArray(), "\"xdBreakHeartbeatParams\""u8.ToArray()),
     ];
 
+    /// <summary>A page can offer one picture in several forms. A browser passes over a form it has never heard of and takes the next one.</summary>
+    public static void RemoveAvif(Span<byte> text)
+    {
+        for (int at; (at = text.IndexOf("image/avif"u8)) >= 0; text = text[(at + 10)..]) text[at + 6] = (byte)'x';
+    }
+
     /// <summary>One byte less than the longest name above.</summary>
     public const int LongestName = 24;
 
@@ -89,10 +95,29 @@ public static partial class Cleaner
         return done;
     }
 
-    /// <summary>Pages send a small frame of a video here. It never leaves this PC.</summary>
-    public const string LookStart = "/.ghost-look-";
-    public static readonly string LookPath = LookStart + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
-    private static readonly string Watch = ReadPart("watch.js").Replace("LOOK", LookPath);
+    /// <summary>
+    /// Pages send a small frame of a video here. The name ends in "invalid", which no network ever knows: if this program
+    /// is gone, the frame goes nowhere, and not to the site.
+    /// </summary>
+    public const string LookHost = "look.ad-blocker-ghost.invalid", OldLook = "/.ghost-look-";
+    public static readonly string LookPath = "/" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
+    private static readonly string Watch = ReadPart("watch.js").Replace("LOOK", "https://" + LookHost + LookPath);
+
+    /// <summary>The rule of a page about where it may send something, with <see cref="LookHost"/> added.</summary>
+    public static string MayAskHere(string rule)
+    {
+        var parts = rule.Split(';');
+        foreach (var wanted in new[] { "connect-src", "default-src" })
+        {
+            var at = Array.FindIndex(parts, p => p.Trim().Split(' ')[0].Equals(wanted, StringComparison.OrdinalIgnoreCase));
+            if (at < 0) continue;
+            var open = "connect-src" + parts[at].Trim()[wanted.Length..].Replace("'none'", "") + " https://" + LookHost;
+            if (wanted == "default-src") return rule.TrimEnd(' ', ';') + "; " + open;
+            parts[at] = open;
+            return string.Join("; ", parts.Select(p => p.Trim()));
+        }
+        return rule;
+    }
 
     // Sites with many videos that do not allow such ones, or that do not let them be read.
     private static readonly string[] NeverAdult = ["youtube.com", "youtube-nocookie.com", "netflix.com", "primevideo.com", "disneyplus.com", "spotify.com"];

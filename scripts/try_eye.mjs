@@ -37,8 +37,8 @@ async function go(adult){
   const run=await tab(`https://site.example/${name}.html`);
   await run(`(async()=>{for(const [id,c] of [['made','#00c800'],['madered','#c81e1e']]){const k=document.createElement('canvas');k.width=k.height=300;const d=k.getContext('2d');d.fillStyle=c;d.fillRect(0,0,300,300);document.getElementById(id).src=URL.createObjectURL(await new Promise(a=>k.toBlob(a,'image/jpeg')))}
    const v=document.createElement('video');v.id='inside';v.src='turns.webm';v.autoplay=true;const root=document.getElementById('box').attachShadow({mode:'closed'});root.append(v);v.style.cssText='width:300px;height:220px';window.inside=v})()`);
+  r[name+' script']=await run(`(()=>{const t=[...document.scripts].map(s=>s.textContent).join('');return t.includes('https://look.ad-blocker-ghost.invalid/')&&!t.includes('LOOK')?'own name':'none'})()`);
   // read by the time inside the film: red 0-3, green 3-10, red after it
-  if(process.env.INFO)console.log(name,await run(`(async()=>{const s=[...document.scripts].find(s=>s.textContent.includes('ghost-look')||s.innerText.includes('.ghost-look'));const p=/\\/\\.ghost-look-\\w+/.exec(s?.textContent)?.[0];return [!!s,p,await fetch(p,{method:'POST',body:new Uint8Array(3)}).then(async a=>a.status+' '+await a.text(),e=>''+e)].join(' | ')})()`));
   const seen=await run(`(async()=>{const say=v=>{(r.state??=[]).push([v.id,'at',v.currentTime?.toFixed(1),'ready',v.readyState,v.paused?'paused':'plays','net',v.networkState,v.error?.message??''].join(' '));return (getComputedStyle(v).filter==='none'?'plain':'blurred')+(v.muted?' silent':' sound')},q=n=>document.getElementById(n),r={},at=t=>new Promise(a=>{const s=Date.now(),l=setInterval(()=>{if(q('turns').currentTime>=t||Date.now()-s>14000){clearInterval(l);a()}},50)});
    await at(2);r.info=[document.visibilityState,q('turns').currentTime,q('turns').error?.message,q('turns').paused].join();r.turnsBefore=say(q('turns'));await at(8);q('turns').muted=false;await new Promise(a=>setTimeout(a,200));r.turnsIn=say(q('turns'));r.insideIn=say(inside);r.plain=say(q('plain'));r.far=say(q('far'));r.farplain=say(q('farplain'));r.made=getComputedStyle(q('made')).filter==='none'?'plain':'blurred';r.madered=getComputedStyle(q('madered')).filter==='none'?'plain':'blurred';
    await at(20);r.turnsAfter=say(q('turns'));r.starts=say(q('starts'));r.shown=open_;return r})()`);
@@ -52,5 +52,7 @@ for(const k in on)if(k.includes('.example/')||k.includes('.com/')||k.includes('.
 for(const k in off)if(/\.(example|it)\//.test(k))check('off '+k,off[k],'as it is');
 const want={turnsBefore:'plain sound',turnsIn:'blurred silent',insideIn:'blurred silent',plain:'plain sound',far:'blurred silent',farplain:'plain sound',made:'blurred',madered:'plain',turnsAfter:'plain sound',starts:'blurred silent'};
 for(const p of ['films','strict']){const s=on[p+' shown'];check(`on  ${p} covered in time`,s.turns<400&&s.starts<100&&s.plain<1000,true)}
+// Frames go to a name that only the program knows. Without it they reach nobody.
+for(const p of ['films','strict']){check(`on  ${p} frames go to`,on[p+' script'],'own name');check(`off ${p} frames go to`,off[p+' script'],'none')}
 for(const p of ['films','strict'])for(const k in want){check(`on  ${p} ${k}`,on[`${p} ${k}`],want[k]);check(`off ${p} ${k}`,off[`${p} ${k}`],want[k].replace('blurred','plain').replace('silent','sound'))}
 await sleep(300);try{rmSync(work,{recursive:true,force:true,maxRetries:5,retryDelay:200})}catch{} console.log(bad?`${bad} FAILED`:'ALL OK');process.exit(bad?1:0);

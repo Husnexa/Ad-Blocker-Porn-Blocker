@@ -26,7 +26,7 @@ public sealed class Blocker : IGhost, IAsyncDisposable
 
     private sealed record Saved(bool On, Dictionary<string, bool> Choices, bool Adult = false);
     private string? _adultFile;
-    private volatile bool _adult;
+    private volatile bool _adult, _adultBroken;
 
     public Blocker(string saveFile)
     {
@@ -50,6 +50,7 @@ public sealed class Blocker : IGhost, IAsyncDisposable
 
     public int ListSize => _rules.ListSize;
     public IPEndPoint? Address => _server?.Address;
+    public bool HearsV6 => _server?.HearsV6 == true;
     public bool On => _rules.On;
     public IReadOnlyList<Eaten> Recent => _recent.All();
     public IReadOnlyList<Choice> Choices
@@ -66,7 +67,8 @@ public sealed class Blocker : IGhost, IAsyncDisposable
         }
     }
 
-    public bool AdultBlocked => _adult;
+    /// <summary>Only true while the list is really in use.</summary>
+    public bool AdultBlocked => _adult && !_adultBroken;
 
     /// <summary>The packed list of sites for adults. It is only opened while it is used.</summary>
     public void UseAdultFile(string? file)
@@ -79,13 +81,18 @@ public sealed class Blocker : IGhost, IAsyncDisposable
     {
         lock (_lock)
         {
-            _adult = on;
             if (on) ReadAdult(); else _rules.UseAdultList(null);
+            _adult = on;
         }
         Save();
     }
 
-    private void ReadAdult() => _rules.UseAdultList(_adultFile is null ? null : new PackedSet(_adultFile));
+    /// <summary>A damaged list must not stop the blocking of adverts, and the switch must not say that it works.</summary>
+    private void ReadAdult()
+    {
+        try { _rules.UseAdultList(_adultFile is null ? null : new PackedSet(_adultFile)); _adultBroken = false; }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { _rules.UseAdultList(null); _adultBroken = true; }
+    }
 
     public bool IsBlocked(string name) => _rules.IsBlocked(name);
 

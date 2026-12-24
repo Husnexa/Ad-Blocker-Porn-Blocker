@@ -1,5 +1,5 @@
 # The everyday run of the page cleaner with a pretended Windows: nothing on this PC is changed.
-import json, os, shutil, subprocess, tempfile, time, urllib.request
+import json, os, shutil, struct, subprocess, tempfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 exe = rf"{root}\dist\AdBlocker.Pages.exe"
@@ -90,7 +90,47 @@ def other():
     check("another proxy: is not touched", "proxy" not in read(folder, "windows.txt"))
 
 
-with ThreadPoolExecutor(3) as t:
-    for job in [t.submit(f) for f in (yes, no, other)]:
+def parts():
+    folder = tempfile.mkdtemp(prefix="ghost-")
+    out, picture = os.path.join(folder, "out.txt"), os.path.join(folder, "large.bmp")
+    wide, high = 2000, 1300  # noise in the colours of skin, so that it is looked at
+    row = b"".join(bytes((90 + i * 7 % 40, 130 + i * 11 % 30, 200 + i * 13 % 50)) for i in range(wide))
+    with open(picture, "wb") as f:
+        f.write(b"BM" + struct.pack("<IHHIIiiHHIIiiII", 54 + len(row) * high, 0, 0, 54, 40, wide, high, 1, 24, 0, len(row) * high, 0, 0, 0, 0) + row * high)
+    subprocess.run([exe, "--self", out, picture], creationflags=0x08000000, timeout=60)
+    lines = read(folder, "out.txt").splitlines()
+    check("parts: were tried", len(lines) > 9)
+    for line in lines:
+        check(line[5:], line.startswith("ok"))
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def bank():
+    # The names are real, so that a site that is left alone gives its real page.
+    folder = tempfile.mkdtemp(prefix="ghost-")
+    sites, words = os.path.join(folder, "sites"), os.path.join(folder, "list.txt")
+    os.mkdir(sites)
+    pages = {"www.example.com_in.html": "<title>Small Bank - Sign in</title><input type=password>", "example.com_in.html": "<title>Small Forum - Sign in</title><input type=password>"}
+    for name, text in pages.items():
+        with open(os.path.join(sites, name), "w") as f:
+            f.write("<!DOCTYPE html><html><head>" + text + "made-up")
+    with open(words, "w") as f:
+        f.write("0.0.0.0 ads.example\n")
+    p = subprocess.Popen([exe, "--try", folder, words, "40"], creationflags=0x08000000, env={**os.environ, "GHOST_SITES": sites})
+    check("bank: the program starts", until(lambda: read(folder, "ready.txt").count("\n") > 0, 20))
+    port = read(folder, "ready.txt").split("\n")[0]
+    get = lambda *urls: subprocess.run(["curl", "-sk", "-m", "15", "-H", "Sec-Fetch-Dest: document", "--proxy", f"http://127.0.0.1:{port}", *urls], capture_output=True, creationflags=0x08000000).stdout
+    two = get("https://example.com/in.html", "https://example.com/in.html")
+    check("bank: another site stays opened", two.count(b"made-up") == 2)
+    two = get("https://www.example.com/in.html", "https://www.example.com/")
+    check("bank: right after its page the browser goes there itself", two.count(b"made-up") == 1 and b"Example Domain" in two)
+    later = get("https://www.example.com/")
+    check("bank: and later too", b"Example Domain" in later and b"adsbygoogle" not in later)
+    end(folder, p)
+
+
+with ThreadPoolExecutor(5) as t:
+    for job in [t.submit(f) for f in (yes, no, other, parts, bank)]:
         job.result()
 print("ALL OK" if not bad else f"{len(bad)} FAILED")
+raise SystemExit(bool(bad))

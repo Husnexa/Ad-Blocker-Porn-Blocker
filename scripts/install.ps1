@@ -1,5 +1,5 @@
-# Used by the setup: puts the blocking service into Windows, or takes it out with -Remove. Needs administrator rights.
-param([switch]$Remove)
+# Used by the setup: puts the blocking service into Windows, or takes it out with -Remove, and with -Everything also what it left with the users of this PC. Needs administrator rights.
+param([switch]$Remove, [switch]$Everything)
 $ErrorActionPreference = 'Stop'
 $service = 'AdBlockerGhost'
 $exe = Join-Path $PSScriptRoot 'AdBlocker.Service.exe'
@@ -18,22 +18,40 @@ function Remove-Blocker {
     if (Test-Path $exe) { Start-Process $exe -ArgumentList '--put-back' -Wait -WindowStyle Hidden }
 }
 
+# The setup only knows the user who removes the app. Without the key, a certificate that is still trusted somewhere is worth nothing.
+function Remove-Traces {
+    if (Test-Path $exe) { Start-Process $exe -ArgumentList '--forget' -Wait -WindowStyle Hidden }
+    foreach ($profile in Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-*' | Where-Object PSChildName -match '^S-1-(5-21|12-1)-') {
+        $folder = Join-Path $profile.ProfileImagePath 'AppData\Local\AdBlockerGhost'
+        # rd does not follow links to other places.
+        if (Test-Path -LiteralPath $folder) { & cmd.exe /d /c rd /s /q "$folder" }
+        $side = "Registry::HKEY_USERS\$($profile.PSChildName)\Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+        if ("$((Get-ItemProperty -LiteralPath $side -ErrorAction SilentlyContinue).AutoConfigURL)" -like 'http://127.0.0.1:*/ad-blocker-ghost.pac') { Remove-ItemProperty -LiteralPath $side AutoConfigURL }
+    }
+}
+
+# Asks the blocker itself, so that it also works before Windows does.
+function Get-Address([string]$name, [string[]]$at) {
+    $where = if ($at) { @{ Server = $at } } else { @{} }
+    try { (Resolve-DnsName $name -Type A -DnsOnly -ErrorAction Stop @where).IPAddress } catch { }
+}
+
 try {
+    # Without internet, only the blocker itself can be tried.
+    $online = -not $Remove -and [bool](Get-Address 'www.microsoft.com')
     Remove-Blocker
-    if ($Remove) { exit 0 }
+    if ($Remove) { if ($Everything) { try { Remove-Traces } catch { } }; exit 0 }
     New-Service -Name $service -BinaryPathName "`"$exe`"" -DisplayName 'Ad Blocker & Porn Blocker' `
         -Description 'Blocks advert and tracking servers on this PC.' -StartupType Automatic | Out-Null
     & sc.exe failure $service reset= 86400 actions= restart/2000/restart/10000/restart/60000 | Out-Null
     Start-Service $service
     # The internet has to work through it, otherwise everything goes back at once.
     $works = $false
-    foreach ($try in 1..5) {
+    foreach ($try in 1..15) {
         Start-Sleep 1
-        try {
-            Resolve-DnsName 'www.microsoft.com' -Type A -DnsOnly -ErrorAction Stop | Out-Null
-            $advert = Resolve-DnsName 'securepubads.g.doubleclick.net' -Type A -DnsOnly -ErrorAction Stop
-            if ($advert.IPAddress -contains '0.0.0.0') { $works = $true; break }
-        } catch { }
+        $works = if ($online) { (Get-Address 'www.microsoft.com') -and (Get-Address 'securepubads.g.doubleclick.net') -contains '0.0.0.0' }
+        else { (Get-Address 'securepubads.g.doubleclick.net' '127.0.0.1') -contains '0.0.0.0' }
+        if ($works) { break }
     }
     if (-not $works) { throw 'The internet did not work through the blocker.' }
     exit 0

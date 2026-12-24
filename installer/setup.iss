@@ -115,13 +115,12 @@ Name: "{group}\Ad Blocker & Porn Blocker"; Filename: "{app}\AdBlocker.exe"
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AdBlockerGhost"; ValueData: """{app}\AdBlocker.exe"" --quiet"; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\AdBlocker.Pages.exe"; Parameters: "--setup-yes"; Flags: runhidden; Tasks: pages
 Filename: "{app}\AdBlocker.Pages.exe"; Parameters: "--setup-no"; Flags: runhidden runasoriginaluser; Tasks: not pages
 Filename: "{app}\AdBlocker.exe"; Description: "{cm:Start}"; Flags: nowait runasoriginaluser postinstall; Check: Works
 
 [UninstallRun]
 Filename: "{app}\AdBlocker.Pages.exe"; Parameters: "--undo"; RunOnceId: "Pages"; Flags: runhidden
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"" -Remove"; RunOnceId: "Service"; Flags: runhidden
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install.ps1"" -Remove -Everything"; RunOnceId: "Service"; Flags: runhidden
 
 ; What the app wrote for itself: choices, daily numbers and its own certificate file. An update does not come here.
 [UninstallDelete]
@@ -365,6 +364,9 @@ var Code: Integer;
 begin
   if CurStep = ssPostInstall then begin
     Done := Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\install.ps1') + '"', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+    { The service makes the certificate, so it has to run by now. }
+    if Done and WizardIsTaskSelected('pages') then
+      Exec(ExpandConstant('{app}\AdBlocker.Pages.exe'), '--setup-yes', '', SW_HIDE, ewWaitUntilTerminated, Code);
     if not Done then
       SuppressibleMsgBox(CustomMessage('NotStarted'), mbError, MB_OK, IDOK);
   end;

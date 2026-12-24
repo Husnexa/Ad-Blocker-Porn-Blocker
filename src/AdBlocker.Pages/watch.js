@@ -1,7 +1,7 @@
 // Videos, and pictures that a page makes by itself: now and then one small frame is looked at by the app on this PC.
 // Blurred and without sound while it shows a naked person or sex.
 (() => {
-  const path = location.origin + 'LOOK', send = window.fetch, side = 384;
+  const path = 'LOOK?' + location.hostname, send = window.fetch, side = 384;
   let gone = false;
   const fresh = () => Object.assign(document.createElement('canvas'), { width: side, height: side });
   let paper = fresh();

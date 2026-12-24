@@ -14,6 +14,7 @@ public sealed class Keeper : IAsyncDisposable
     private readonly SemaphoreSlim _one = new(1);
     private readonly Timer _later;
     private bool _running;
+    private long _asked = long.MinValue / 2; // when the router was asked for its servers again
 
     public Blocker Blocker { get; }
 
@@ -45,10 +46,17 @@ public sealed class Keeper : IAsyncDisposable
         try
         {
             if (!_running) return;
+            // Not twice within half a minute, in case Windows takes the asking itself for a change.
+            if (Environment.TickCount64 - _asked > 30_000 && _switch.AskRouterAgain()) _asked = Environment.TickCount64;
             var upstreams = _switch.Upstreams();
-            if (upstreams.Count == 0) return; // offline: wait for the next change
+            if (upstreams.Count == 0)
+            {
+                // Offline: wait for the next change. Or the router's answer is still on its way.
+                if (Environment.TickCount64 - _asked < 20_000) _later.Change(1000, Timeout.Infinite);
+                return;
+            }
             Blocker.UseUpstreams(upstreams);
-            _switch.TurnOn();
+            _switch.TurnOn(Blocker.HearsV6);
             Flush();
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or NetworkInformationException)

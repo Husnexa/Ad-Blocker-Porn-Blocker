@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using AdBlocker.Core;
 
 namespace AdBlocker.Pages;
@@ -8,28 +10,41 @@ namespace AdBlocker.Pages;
 /// The page cleaner as it runs every day: follows the options of the card, and ends itself when it is switched off,
 /// so that it weighs nothing then.
 /// </summary>
-public sealed class Daily(string folder, string keys, IWindowsSide windows)
+public sealed class Daily(string folder, string keys, IWindowsSide windows, ISigner signer)
 {
     private const int UsualPort = 47913;
     private readonly string _options = Path.Combine(folder, "options.json");
-    private readonly LeaveAlone _leave = new();
+    private readonly LeaveAlone _leave = new(Path.Combine(Options.Folder, "banks.txt"));
     private readonly Reasons _reasons = new(Path.Combine(AppContext.BaseDirectory, "lists", "adult", "sites.bin"));
 
     public async Task Run(CancellationToken stop)
     {
-        var authority = new Authority(keys, folder);
         var options = Options.Load(_options);
-        if (options.CleanPages && !windows.IsTrusted(authority.PublicRoot) && !windows.Trust(authority.PublicRoot))
+        // The service makes the certificate, and may still be starting.
+        byte[]? made = null;
+        while (options.CleanPages && (made = await signer.Root()) is null)
         {
-            options.CleanPages = false;
-            options.Save(_options);
-            Say("pages_no");
+            Leave();
+            try { await Task.Delay(2000, stop); } catch (OperationCanceledException) { return; }
+            options = Options.Load(_options);
+        }
+        if (made is not null)
+        {
+            using var root = new X509Certificate2(made);
+            if (!windows.IsTrusted(root) && !windows.Trust(root))
+            {
+                options.CleanPages = false;
+                Quietly(() => options.Save(_options));
+                Say("pages_no");
+            }
         }
         if (!options.CleanPages) { Leave(); return; }
 
+        var authority = new Authority(keys, signer);
         await using var server = await Open(authority);
         // A new address at every start: after an update, browsers would otherwise stay away from this program for minutes.
-        var address = $"http://127.0.0.1:{server.Port}/{DateTime.UtcNow.Ticks:x}{PageServer.ProxyFile}";
+        server.ProxyPath = "/" + Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant() + PageServer.ProxyFile;
+        var address = $"http://127.0.0.1:{server.Port}{server.ProxyPath}";
         var seen = DateTime.MinValue;
         while (!stop.IsCancellationRequested)
         {
@@ -58,12 +73,10 @@ public sealed class Daily(string folder, string keys, IWindowsSide windows)
     public void Undo()
     {
         Leave();
-        var file = Path.Combine(folder, "root.cer");
-        if (File.Exists(file))
+        if (signer.Known() is { } known)
         {
-            using var root = new System.Security.Cryptography.X509Certificates.X509Certificate2(file);
+            using var root = new X509Certificate2(known);
             if (windows.IsTrusted(root)) windows.Distrust(root);
-            File.Delete(file);
         }
         Authority.Forget(keys);
     }
@@ -87,7 +100,14 @@ public sealed class Daily(string folder, string keys, IWindowsSide windows)
     private void Say(string text)
     {
         if (text == _said) return;
-        File.WriteAllText(Path.Combine(folder, "pages.txt"), _said = text);
+        _said = text;
+        Quietly(() => File.WriteAllText(Path.Combine(folder, "pages.txt"), text));
+    }
+
+    /// <summary>A full disk is no reason to stop cleaning pages.</summary>
+    private static void Quietly(Action write)
+    {
+        try { write(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     private async Task<PageServer> Open(Authority authority)

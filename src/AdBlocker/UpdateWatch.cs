@@ -44,6 +44,13 @@ public sealed class UpdateWatch(Updates? updates = null)
         Say(Found is not null ? "" : asked ? _updates.Reached ? "upd_none" : "upd_offline" : _said);
     }
 
+    /// <summary>At the start: a setup that has done its work is not needed any more. One that still runs goes the next time.</summary>
+    public static void ForgetOld()
+    {
+        try { Directory.Delete(Path.Combine(Options.Folder, "update"), true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     public async Task Install()
     {
         if (_busy || Found is not { } found) return;

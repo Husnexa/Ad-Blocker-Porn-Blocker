@@ -20,8 +20,9 @@ public sealed class Net
     private sealed record Block(Layer? Expand, Layer Depth, Layer Project, int Stride);
     private sealed record Weights(Layer First, Block[] Blocks, Layer Last, Layer[] Dense);
 
-    private static readonly Lazy<Weights> Shared = new(Read);
-    private readonly Weights _w = Shared.Value;
+    // Shared as long as somebody uses them, and then given back.
+    private static readonly WeakReference<Weights?> Shared = new(null);
+    private readonly Weights _w = Get();
     private float[] _a = new float[112 * 112 * 96], _b = new float[112 * 112 * 96];
     private readonly float[] _patches = new float[112 * 112 * 27], _kept = new float[56 * 56 * 24];
 
@@ -163,6 +164,17 @@ public sealed class Net
     }
 
     private static Stream Part(string name) => typeof(Net).Assembly.GetManifestResourceStream(name)!;
+
+    private static Weights Get()
+    {
+        lock (Shared)
+        {
+            if (Shared.TryGetTarget(out var known)) return known;
+            var read = Read();
+            Shared.SetTarget(read);
+            return read;
+        }
+    }
 
     private static Weights Read()
     {

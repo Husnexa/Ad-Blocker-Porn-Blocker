@@ -45,19 +45,14 @@ public sealed partial class WindowsSide : IWindowsSide
 
     /// <summary>
     /// For the setup, which has explained the certificate and got a yes: trusts it without the second question of Windows.
-    /// Does nothing if the administrator is somebody else than the person at the screen, because the keys belong to one user.
+    /// Its key is held by the service, so it is as safe for all users of the PC as for one.
     /// </summary>
     public static void TrustFromSetup(X509Certificate2 root)
     {
         using var store = new X509Store(StoreName.Root, StoreLocation.LocalMachine, OpenFlags.ReadWrite);
+        foreach (var old in store.Certificates)
+            if (old.Subject == root.Subject && old.Thumbprint != root.Thumbprint) store.Remove(old);
         store.Add(root);
-    }
-
-    public static bool IsPersonAtScreen()
-    {
-        if (!WTSQuerySessionInformationW(0, -1, 5, out var name, out _)) return false;
-        try { return Environment.UserName.Equals(Marshal.PtrToStringUni(name), StringComparison.OrdinalIgnoreCase); }
-        finally { WTSFreeMemory(name); }
     }
 
     public void Distrust(X509Certificate2 root)
@@ -175,9 +170,6 @@ public sealed partial class WindowsSide : IWindowsSide
     [LibraryImport("wininet", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
     private static unsafe partial bool InternetSetOptionW(nint internet, int option, void* buffer, int size);
     [LibraryImport("kernel32")] private static partial nint GlobalFree(nint memory);
-    [LibraryImport("wtsapi32")] [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool WTSQuerySessionInformationW(nint server, int session, int what, out nint text, out int size);
-    [LibraryImport("wtsapi32")] private static partial void WTSFreeMemory(nint memory);
     [LibraryImport("iphlpapi")]
     private static unsafe partial uint GetExtendedTcpTable(byte* table, ref int size, [MarshalAs(UnmanagedType.Bool)] bool sorted, int family, int kind, int reserved);
     [LibraryImport("kernel32")] private static partial nint OpenProcess(uint rights, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint id);

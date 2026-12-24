@@ -102,8 +102,9 @@ The app looks for a new version once a day. When there is one, Windows shows a n
 ## What the app changes on this PC
 
 - It sets the DNS of the PC to itself.
-- For Chrome and Edge it sets a proxy file on this PC, and a certificate that is made on this PC and never leaves it.
-- Pages of banks, payments and sign-ins, and WhatsApp, are not opened by the app.
+- For Chrome and Edge it sets a proxy file on this PC, and a certificate that is made on this PC. Its key is held by the service of the app and never leaves the PC.
+- Pages of known banks, payment and sign-in sites, and WhatsApp, are not opened by the app. A bank it does not know is recognised by its first page or its sign-in page, and from then on it is not opened either. To be sure from the first moment, add your bank under **Leave alone**. What the app opens is not stored or sent anywhere.
+- Some editions of Windows cannot open AVIF pictures, which a few sites send. The app cannot check those, so with 18+ blocking on they are covered. Microsoft's free **AV1 Video Extension** from the Store brings them back.
 
 Removing the app in the Windows settings takes all of this back and deletes your choices.
 

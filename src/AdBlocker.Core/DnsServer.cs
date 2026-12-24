@@ -23,8 +23,9 @@ public sealed class DnsServer : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentDictionary<string, Remembered> _cache = new();
     private readonly SemaphoreSlim _room = new(512);
-    private readonly Socket _udp;
-    private readonly TcpListener _tcp;
+    private readonly List<Socket> _udp = [];
+    private readonly List<TcpListener> _tcp = [];
+    private readonly ConcurrentDictionary<IPEndPoint, (int Count, long At)> _silent = new();
     private Task _work = Task.CompletedTask;
     private long _asked, _blocked;
 
@@ -33,6 +34,8 @@ public sealed class DnsServer : IAsyncDisposable
     public long Asked => Interlocked.Read(ref _asked);
     public long Blocked => Interlocked.Read(ref _blocked);
     public IPEndPoint Address { get; }
+    /// <summary>False where Windows has no IPv6 or another program has that address.</summary>
+    public bool HearsV6 { get; }
 
     /// <summary>Raised for each blocked name, on a background thread.</summary>
     public event Action<string>? NameBlocked;
@@ -42,26 +45,35 @@ public sealed class DnsServer : IAsyncDisposable
         _rules = rules;
         _upstreams = upstreams.ToArray();
 
+        Address = Open(IPAddress.Loopback, port);
+        try { Open(IPAddress.IPv6Loopback, Address.Port); HearsV6 = true; }
+        catch (SocketException) { }
+    }
 
-        _udp = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+    private IPEndPoint Open(IPAddress here, int port)
+    {
+        var udp = new Socket(here.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
         try
         {
             // Without this, Windows reports a client that has gone as an error on the next receive.
             const int ignoreGoneClients = -1744830452; // SIO_UDP_CONNRESET
-            _udp.IOControl(ignoreGoneClients, new byte[4], null);
-            _udp.Bind(new IPEndPoint(IPAddress.Loopback, port));
-            Address = (IPEndPoint)_udp.LocalEndPoint!;
-            _tcp = new TcpListener(IPAddress.Loopback, Address.Port);
-            _tcp.Start();
+            udp.IOControl(ignoreGoneClients, new byte[4], null);
+            udp.Bind(new IPEndPoint(here, port));
+            var address = (IPEndPoint)udp.LocalEndPoint!;
+            var tcp = new TcpListener(address);
+            tcp.Start();
+            _udp.Add(udp);
+            _tcp.Add(tcp);
+            return address;
         }
         catch
         {
-            _udp.Dispose();
+            udp.Dispose();
             throw;
         }
     }
 
-    public void Start() => _work = Task.WhenAll(ListenUdp(), ListenTcp());
+    public void Start() => _work = Task.WhenAll([.. _udp.Select(ListenUdp), .. _tcp.Select(ListenTcp)]);
 
     /// <summary>Another network has other servers, and its answers may differ too.</summary>
     public void UseUpstreams(IEnumerable<IPEndPoint> upstreams)
@@ -69,24 +81,25 @@ public sealed class DnsServer : IAsyncDisposable
         var wanted = upstreams.ToArray();
         if (wanted.SequenceEqual(_upstreams)) return;
         _upstreams = wanted;
+        _silent.Clear();
         ClearCache();
     }
 
     /// <summary>Forget remembered answers.</summary>
     public void ClearCache() => _cache.Clear();
 
-    private async Task ListenUdp()
+    private async Task ListenUdp(Socket udp)
     {
         var buffer = new byte[4096];
-        var anyone = new IPEndPoint(IPAddress.Any, 0);
+        var anyone = new IPEndPoint(udp.AddressFamily == AddressFamily.InterNetwork ? IPAddress.Any : IPAddress.IPv6Any, 0);
         while (!_stop.IsCancellationRequested)
         {
             try
             {
-                var got = await _udp.ReceiveFromAsync(buffer, SocketFlags.None, anyone, _stop.Token);
+                var got = await udp.ReceiveFromAsync(buffer, SocketFlags.None, anyone, _stop.Token);
                 var query = buffer.AsSpan(0, got.ReceivedBytes).ToArray();
                 await _room.WaitAsync(_stop.Token);
-                _ = ReplyUdp(query, got.RemoteEndPoint);
+                _ = ReplyUdp(udp, query, got.RemoteEndPoint);
             }
             catch (OperationCanceledException) { return; }
             catch (ObjectDisposedException) { return; }
@@ -94,26 +107,26 @@ public sealed class DnsServer : IAsyncDisposable
         }
     }
 
-    private async Task ReplyUdp(byte[] query, EndPoint client)
+    private async Task ReplyUdp(Socket udp, byte[] query, EndPoint client)
     {
         try
         {
             if (await Answer(query) is not { } reply) return;
             if (reply.Length > DnsMessage.UdpLimit(query) && DnsMessage.ReadQuestion(query) is { } question)
                 reply = DnsMessage.Cut(query, question);
-            await _udp.SendToAsync(reply, SocketFlags.None, client, _stop.Token);
+            await udp.SendToAsync(reply, SocketFlags.None, client, _stop.Token);
         }
         catch (Exception e) when (e is SocketException or ObjectDisposedException or OperationCanceledException) { }
         finally { _room.Release(); }
     }
 
-    private async Task ListenTcp()
+    private async Task ListenTcp(TcpListener tcp)
     {
         while (!_stop.IsCancellationRequested)
         {
             try
             {
-                var client = await _tcp.AcceptTcpClientAsync(_stop.Token);
+                var client = await tcp.AcceptTcpClientAsync(_stop.Token);
                 _ = ReplyTcp(client);
             }
             catch (OperationCanceledException) { return; }
@@ -160,14 +173,22 @@ public sealed class DnsServer : IAsyncDisposable
         var key = Convert.ToBase64String(query, 2, query.Length - 2);
         if (FromCache(key, DnsMessage.Id(query)) is { } known) return known;
 
-        foreach (var upstream in _upstreams)
+        foreach (var upstream in _upstreams.OrderBy(IsSilent)) // the order stays the same otherwise
         {
-            if (await Ask(upstream, query, question) is not { } reply) continue;
+            if (await Ask(upstream, query, question) is not { } reply)
+            {
+                _silent.AddOrUpdate(upstream, (1, Environment.TickCount64), (_, before) => (before.Count + 1, Environment.TickCount64));
+                continue;
+            }
+            _silent.TryRemove(upstream, out _);
             Remember(key, reply);
             return reply;
         }
         return DnsMessage.Failed(query, question);
     }
+
+    /// <summary>A server that did not answer three times in a row comes last for half a minute, so not every site waits for it.</summary>
+    private bool IsSilent(IPEndPoint upstream) => _silent.TryGetValue(upstream, out var s) && s.Count >= 3 && Environment.TickCount64 - s.At < 30_000;
 
     private async Task<byte[]?> Ask(IPEndPoint upstream, byte[] query, DnsMessage.Question question)
     {
@@ -263,8 +284,8 @@ public sealed class DnsServer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _stop.Cancel();
-        _udp.Dispose();
-        _tcp.Stop();
+        _udp.ForEach(u => u.Dispose());
+        _tcp.ForEach(t => t.Stop());
         await _work;
     }
 }
