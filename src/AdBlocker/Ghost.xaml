@@ -1,0 +1,34 @@
+<UserControl x:Class="AdBlocker.Ghost" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Viewbox>
+    <Canvas Width="232" Height="190">
+      <Canvas.Resources>
+      <LinearGradientBrush x:Key="Blue" StartPoint="0.2,0" EndPoint="0.75,1"><GradientStop Color="#2BB0FF"/><GradientStop Color="#0A74FF" Offset="0.5"/><GradientStop Color="#0036CC" Offset="1"/></LinearGradientBrush>
+      <LinearGradientBrush x:Key="Silver" StartPoint="0,0" EndPoint="0.6,1"><GradientStop Color="#FFFFFF"/><GradientStop Color="#D5D9E0" Offset="0.5"/><GradientStop Color="#9EA5B0" Offset="1"/></LinearGradientBrush>
+      </Canvas.Resources>
+      <Canvas.RenderTransform><TranslateTransform Y="-36"/></Canvas.RenderTransform>
+      <Path Fill="{StaticResource Blue}" Data="M48,200 L48,112 C48,70 78,40 116,40 C154,40 184,70 184,112 L184,200 A22.67,20 0 0 1 138.67,200 A22.67,20 0 0 1 93.33,200 A22.67,20 0 0 1 48,200 Z"/>
+        <Ellipse Canvas.Left="58" Canvas.Top="128" Width="20" Height="11" Fill="#7FD0FF"/>
+        <Ellipse Canvas.Left="154" Canvas.Top="128" Width="20" Height="11" Fill="#7FD0FF"/>
+      <Canvas x:Name="Awake">
+        <Ellipse Canvas.Left="73" Canvas.Top="86" Width="35" Height="40" Fill="White"/>
+        <Ellipse Canvas.Left="124" Canvas.Top="86" Width="35" Height="40" Fill="White"/>
+        <Ellipse Canvas.Left="85" Canvas.Top="96" Width="20" Height="24" Fill="#060B18"/>
+        <Ellipse Canvas.Left="136" Canvas.Top="96" Width="20" Height="24" Fill="#060B18"/>
+        <Ellipse Canvas.Left="95" Canvas.Top="100" Width="7" Height="7" Fill="White"/>
+        <Ellipse Canvas.Left="146" Canvas.Top="100" Width="7" Height="7" Fill="White"/>
+        <Path Data="M96,138 L136,138 C136,161 126,169 116,169 C106,169 96,161 96,138 Z" Fill="#060B18"/>
+        <Ellipse Canvas.Left="105" Canvas.Top="154" Width="22" Height="12" Fill="#5CC4FF"/>
+        <Canvas>
+        <Canvas.RenderTransform><RotateTransform Angle="-8" CenterX="200" CenterY="164"/></Canvas.RenderTransform>
+        <Path Fill="{StaticResource Silver}" Data="M170,142 L222,142 Q232,142 232,152 L232,178 Q232,188 222,188 L170,188 A8.5,7.67 0 0 0 170,172.67 A8.5,7.67 0 0 0 170,157.33 A8.5,7.67 0 0 0 170,142 Z"/>
+        <TextBlock Canvas.Left="183" Canvas.Top="145" Text="AD" FontFamily="Segoe UI" FontSize="29" FontWeight="Bold" Foreground="#0B1220"/>
+        </Canvas>
+      </Canvas>
+      <Canvas x:Name="Asleep" Visibility="Collapsed">
+        <Path Data="M78,106 Q90.5,118 103,106 M129,106 Q141.5,118 154,106 M106,146 Q116,153 126,146" Stroke="White" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <TextBlock Canvas.Left="186" Canvas.Top="58" Text="z" FontSize="38" FontWeight="Bold" Foreground="#2E93FF"/>
+        <TextBlock Canvas.Left="210" Canvas.Top="38" Text="z" FontSize="26" FontWeight="Bold" Foreground="#2E93FF"/>
+      </Canvas>
+    </Canvas>
+  </Viewbox>
+</UserControl>

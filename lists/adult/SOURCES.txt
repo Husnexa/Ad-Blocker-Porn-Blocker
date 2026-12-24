@@ -1,0 +1,5 @@
+The list of adult sites (sites.bin) was made from:
+- StevenBlack/hosts, porn extension (MIT), https://github.com/StevenBlack/hosts
+- The Block List Project, porn list (MIT header, Unlicense repository), https://github.com/blocklistproject/Lists
+- 4skinSkywalker/Anti-Porn-HOSTS-File (MIT), only confirmed names, https://github.com/4skinSkywalker/Anti-Porn-HOSTS-File
+- names collected for this app and confirmed by a public family filter

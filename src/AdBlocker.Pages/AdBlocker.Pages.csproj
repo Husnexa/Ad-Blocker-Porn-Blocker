@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>..\AdBlocker\Assets\icon.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <AssemblyTitle>Ad Blocker &amp; Porn Blocker</AssemblyTitle>
+    <Product>Ad Blocker &amp; Porn Blocker</Product>
+    <Company>M. Husnan</Company>
+    <Authors>M. Husnan</Authors>
+    <RollForward>LatestMajor</RollForward>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="ghost.png" LogicalName="ghost.png" />
+    <EmbeddedResource Include="popups.js" LogicalName="popups.js" />
+    <EmbeddedResource Include="quiet.js" LogicalName="quiet.js" />
+    <EmbeddedResource Include="watch.js" LogicalName="watch.js" />
+    <EmbeddedResource Include="youtube.js" LogicalName="youtube.js" />
+    <EmbeddedResource Include="Eye\weights.bin" LogicalName="eye.bin" />
+    <EmbeddedResource Include="Eye\judge.bin" LogicalName="judge.bin" />
+    <EmbeddedResource Include="Eye\model.json" LogicalName="eye.json" />
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\AdBlocker.Core\AdBlocker.Core.csproj" />
+  </ItemGroup>
+</Project>

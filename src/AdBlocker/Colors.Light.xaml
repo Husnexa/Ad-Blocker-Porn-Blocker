@@ -1,0 +1,12 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="Panel" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="Raised" Color="#EEF2F8"/>
+  <SolidColorBrush x:Key="Line" Color="#C9D3E2"/>
+  <SolidColorBrush x:Key="Text" Color="#0B1220"/>
+  <SolidColorBrush x:Key="Text2" Color="#4C586B"/>
+  <SolidColorBrush x:Key="Off" Color="#6E7A8C"/>
+  <SolidColorBrush x:Key="Accent" Color="#0A5CD8"/>
+  <SolidColorBrush x:Key="AccentBg" Color="#E2EDFF"/>
+  <SolidColorBrush x:Key="Knob" Color="#FFFFFF"/>
+  <LinearGradientBrush x:Key="Silver" StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#8793A3"/><GradientStop Offset="1" Color="#4A5566"/></LinearGradientBrush>
+</ResourceDictionary>

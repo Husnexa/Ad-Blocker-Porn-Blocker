@@ -1,0 +1,50 @@
+name: Setup on a clean Windows
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Inno Setup
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+      - name: Build
+        shell: powershell
+        run: |
+          .\scripts\build.ps1 -Setup -Version 0.0.9
+          Rename-Item release older; .\scripts\build.ps1 -Setup; Move-Item older\*.exe release\older.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: release/
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        windows: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.windows }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup
+          path: release
+      - name: Install, look, remove
+        shell: powershell
+        run: |
+          $new = (Get-Item release\Ad-Blocker*.exe).FullName
+          .\scripts\try_setup.ps1 $new
+          if ($LASTEXITCODE) { exit 1 }
+          .\scripts\try_setup.ps1 $new -Older release\older.exe

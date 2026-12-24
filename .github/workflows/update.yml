@@ -1,0 +1,27 @@
+name: Update from GitHub
+# After a release: an older version finds it on GitHub, downloads it, checks it and becomes the new one.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Inno Setup
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+      - name: Update an older version
+        shell: powershell
+        run: |
+          .\scripts\build.ps1 -Setup -Version 0.0.9
+          dotnet run --project src\AdBlocker.Probe -c Release -- --fetch 0.0.9 fetched
+          if ($LASTEXITCODE) { throw 'The release was not found.' }
+          .\scripts\try_setup.ps1 (Get-Item fetched\*.exe).FullName -Older (Get-Item release\*.exe).FullName

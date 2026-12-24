@@ -1,0 +1,183 @@
+<UserControl x:Class="AdBlocker.MainView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:me="clr-namespace:AdBlocker" xmlns:say="clr-namespace:System.Globalization;assembly=System.Runtime"
+             FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True" Background="{DynamicResource Panel}">
+  <DockPanel>
+    <Border DockPanel.Dock="Left" Width="204" Background="{DynamicResource Raised}">
+      <DockPanel Margin="12,18,12,16" LastChildFill="False">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,20">
+          <me:Ghost x:Name="SmallGhost" Height="34" Margin="-8,0,8,0"/>
+          <TextBlock Text="Ad Blocker&#10;&amp; Porn Blocker" FlowDirection="LeftToRight" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Text}"/>
+        </StackPanel>
+        <RadioButton x:Name="GoHome" DockPanel.Dock="Top" GroupName="Go" Style="{StaticResource Side}" Tag="&#xE80F;" Content="{me:Say home}" Checked="OnGo"/>
+        <RadioButton x:Name="GoBlocked" DockPanel.Dock="Top" GroupName="Go" Style="{StaticResource Side}" Tag="&#xE8FD;" Content="{me:Say blocked}" Checked="OnGo"/>
+        <RadioButton x:Name="GoSites" DockPanel.Dock="Top" GroupName="Go" Style="{StaticResource Side}" Tag="&#xE774;" Content="{me:Say sites}" Checked="OnGo"/>
+        <RadioButton x:Name="GoOptions" DockPanel.Dock="Top" GroupName="Go" Style="{StaticResource Side}" Tag="&#xE713;" Content="{me:Say options}" Checked="OnGo"/>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center">
+          <Control Template="{StaticResource Hx}" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" Focusable="False"/>
+          <TextBlock Text="Crafted by M. Husnan" FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource Text2}"/>
+        </StackPanel>
+        <RadioButton x:Name="GoGuide" DockPanel.Dock="Bottom" GroupName="Go" Style="{StaticResource Side}" Margin="0,0,0,14" Tag="&#xE897;" Content="{me:Say guide}" Checked="OnGo"/>
+      </DockPanel>
+    </Border>
+
+    <Grid Margin="30,22,30,22">
+      <!-- Home -->
+      <ScrollViewer x:Name="Home" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel>
+          <Border x:Name="UpdateBar" CornerRadius="12" Margin="0,0,0,16" Padding="14,9,9,9" Background="{DynamicResource Raised}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Content="{me:Say update}" VerticalAlignment="Center" Click="OnUpdate"/>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="UpdateText" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
+                <TextBlock x:Name="UpdateSays" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <DockPanel>
+            <me:Ghost x:Name="Buddy" DockPanel.Dock="Left" Height="172" Margin="-40,0,28,0"/>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="Says" FontSize="32" FontWeight="Bold" TextWrapping="Wrap" Foreground="{DynamicResource Text}" AutomationProperties.LiveSetting="Polite"/>
+              <TextBlock x:Name="SaysMore" Margin="0,4,0,16" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
+              <CheckBox x:Name="Power" AutomationProperties.Name="{me:Say on}" Style="{StaticResource Toggle}" HorizontalAlignment="Left" Checked="OnPower" Unchecked="OnPower">
+                <TextBlock x:Name="PowerText" TextWrapping="Wrap" FontSize="15" FontWeight="SemiBold"/>
+              </CheckBox>
+            </StackPanel>
+          </DockPanel>
+          <DockPanel x:Name="WeekHead" Margin="0,30,0,12">
+            <TextBlock x:Name="WeekTotal" DockPanel.Dock="Right" VerticalAlignment="Bottom" Foreground="{DynamicResource Text2}"/>
+            <TextBlock TextWrapping="Wrap" Text="{me:Say week}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
+          </DockPanel>
+          <UniformGrid x:Name="Bars" Rows="1" Height="170" Margin="-6,0"/>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Blocked -->
+      <DockPanel x:Name="Blocked">
+        <TextBlock DockPanel.Dock="Top" Text="{me:Say blocked}" Style="{StaticResource PageTitle}"/>
+        <TextBlock DockPanel.Dock="Top" Text="{me:Say blocked_text}" Style="{StaticResource PageText}"/>
+        <TextBox x:Name="Search" DockPanel.Dock="Top" Style="{StaticResource Field}" Tag="{me:Say search}" Margin="0,0,0,10" AutomationProperties.Name="{me:Say search_name}" TextChanged="OnSearch"/>
+        <Grid>
+          <ListBox x:Name="BlockedRows" Style="{StaticResource PlainList}">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <DockPanel Margin="0,6,10,6">
+                  <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Content="{me:Say allow}" Margin="12,0,0,0" VerticalAlignment="Center" Click="OnAllow">
+                    <AutomationProperties.Name><MultiBinding StringFormat="{}{0} {1}"><Binding RelativeSource="{RelativeSource Self}" Path="Content"/><Binding Path="Name"/></MultiBinding></AutomationProperties.Name>
+                  </Button>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Times, StringFormat={}{0:N0}×, ConverterCulture={x:Static say:CultureInfo.CurrentCulture}}" VerticalAlignment="Center" Foreground="{DynamicResource Text2}"/>
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" VerticalAlignment="Center" Foreground="{DynamicResource Text}"/>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock x:Name="BlockedEmpty" Margin="0,24,0,0" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
+        </Grid>
+      </DockPanel>
+
+      <!-- Sites -->
+      <ScrollViewer x:Name="Sites" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel>
+          <TextBlock Text="{me:Say sites}" Style="{StaticResource PageTitle}"/>
+          <TextBlock TextWrapping="Wrap" Text="{me:Say wrong}" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,2" Foreground="{DynamicResource Text}"/>
+          <TextBlock Text="{me:Say wrong_text}" Style="{StaticResource PageText}"/>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Content="{me:Say leave}" Margin="10,0,0,0" VerticalAlignment="Center" Click="OnLeave"/>
+            <TextBox x:Name="LeaveName" Style="{StaticResource Field}" Tag="example.com" MaxLength="300" AutomationProperties.Name="{me:Say leave_name}" KeyDown="OnLeaveKey"/>
+          </DockPanel>
+          <TextBlock x:Name="LeaveSays" Style="{StaticResource Hint}"/>
+          <StackPanel x:Name="LeaveRows"/>
+
+          <TextBlock TextWrapping="Wrap" Text="{me:Say own}" FontSize="16" FontWeight="SemiBold" Margin="0,28,0,2" Foreground="{DynamicResource Text}"/>
+          <TextBlock Text="{me:Say own_text}" Style="{StaticResource PageText}"/>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Content="{me:Say block}" Margin="10,0,0,0" VerticalAlignment="Center" Click="OnBlock"/>
+            <TextBox x:Name="BlockName" Style="{StaticResource Field}" Tag="ads.example.com" MaxLength="300" AutomationProperties.Name="{me:Say block_name}" KeyDown="OnBlockKey"/>
+          </DockPanel>
+          <TextBlock x:Name="BlockSays" Style="{StaticResource Hint}"/>
+          <TextBlock TextWrapping="Wrap" x:Name="ChoicesTitle" Text="{me:Say choices}" FontSize="16" FontWeight="SemiBold" Margin="0,28,0,4" Foreground="{DynamicResource Text}"/>
+          <StackPanel x:Name="ChoiceRows"/>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Options -->
+      <ScrollViewer x:Name="OptionsPage" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel>
+          <TextBlock Text="{me:Say options}" Style="{StaticResource PageTitle}"/>
+          <DockPanel Margin="0,10,0,10">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,-3,0">
+              <RadioButton x:Name="LookLight" GroupName="Look" Style="{StaticResource Choice}" MinWidth="78" Content="{me:Say light}" Checked="OnLook"/>
+              <RadioButton x:Name="LookDark" GroupName="Look" Style="{StaticResource Choice}" MinWidth="78" Content="{me:Say dark}" Checked="OnLook"/>
+              <RadioButton x:Name="LookWindows" GroupName="Look" Style="{StaticResource Choice}" MinWidth="78" Content="{me:Say windows}" Checked="OnLook"/>
+            </StackPanel>
+            <TextBlock TextWrapping="Wrap" Text="{me:Say look}" VerticalAlignment="Center" Foreground="{DynamicResource Text}"/>
+          </DockPanel>
+          <DockPanel Margin="0,0,0,10">
+            <ComboBox x:Name="Tongue" DockPanel.Dock="Right" Style="{StaticResource Pick}" MinWidth="246" Margin="12,0,0,0" SelectionChanged="OnTongue"/>
+            <TextBlock x:Name="TongueText" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Text}"/>
+          </DockPanel>
+          <CheckBox x:Name="CleanPages" AutomationProperties.Name="{me:Say clean}" Style="{StaticResource Toggle}" Margin="0,10" Checked="OnOption" Unchecked="OnOption">
+            <StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{me:Say clean}" Foreground="{DynamicResource Text}"/>
+              <TextBlock Text="{me:Say clean_text}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
+              <TextBlock x:Name="PagesSay" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+          </CheckBox>
+          <CheckBox x:Name="YouTube" AutomationProperties.Name="YouTube" Style="{StaticResource Toggle}" Margin="0,10" Checked="OnOption" Unchecked="OnOption">
+            <StackPanel>
+              <TextBlock Text="YouTube" Foreground="{DynamicResource Text}"/>
+              <TextBlock Text="{me:Say youtube_text}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
+            </StackPanel>
+          </CheckBox>
+          <CheckBox x:Name="Popups" AutomationProperties.Name="{me:Say popups}" Style="{StaticResource Toggle}" Margin="0,10" Checked="OnOption" Unchecked="OnOption">
+            <StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{me:Say popups}" Foreground="{DynamicResource Text}"/>
+              <TextBlock Text="{me:Say popups_text}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
+            </StackPanel>
+          </CheckBox>
+          <CheckBox x:Name="Adult" AutomationProperties.Name="{me:Say adult}" Style="{StaticResource Toggle}" Margin="0,10" Checked="OnAdult" Unchecked="OnAdult">
+            <StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{me:Say adult}" Foreground="{DynamicResource Text}"/>
+              <TextBlock Text="{me:Say adult_text}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
+            </StackPanel>
+          </CheckBox>
+          <CheckBox x:Name="LookForUpdates" AutomationProperties.Name="{me:Say updates}" Style="{StaticResource Toggle}" Margin="0,10" Checked="OnOption" Unchecked="OnOption">
+            <StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{me:Say updates}" Foreground="{DynamicResource Text}"/>
+              <TextBlock Text="{me:Say updates_text}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
+            </StackPanel>
+          </CheckBox>
+          <DockPanel Margin="0,14,0,0">
+            <Button x:Name="CheckNow" DockPanel.Dock="Right" Style="{StaticResource Pill}" VerticalAlignment="Center" Click="OnCheck"/>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="VersionText" Foreground="{DynamicResource Text}"/>
+              <TextBlock x:Name="CheckSays" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Text2}" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+          </DockPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Guide -->
+      <ScrollViewer x:Name="Guide" VerticalScrollBarVisibility="Auto" Focusable="True" FocusVisualStyle="{x:Null}">
+        <StackPanel Margin="0,0,10,0">
+          <TextBlock Text="{me:Say guide}" Style="{StaticResource PageTitle}"/>
+          <TextBlock TextWrapping="Wrap" Text="{me:Say g_ads}" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,2" Foreground="{DynamicResource Text}"/>
+          <TextBlock Text="{me:Say g_ads_text}" Style="{StaticResource PageText}" Margin="0"/>
+          <TextBlock TextWrapping="Wrap" Text="{me:Say g_vpn}" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,2" Foreground="{DynamicResource Text}"/>
+          <TextBlock Text="{me:Say g_vpn_text}" Style="{StaticResource PageText}" Margin="0"/>
+          <TextBlock TextWrapping="Wrap" Text="{me:Say g_video}" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,2" Foreground="{DynamicResource Text}"/>
+          <TextBlock Text="{me:Say g_video_text}" Style="{StaticResource PageText}" Margin="0"/>
+          <TextBlock TextWrapping="Wrap" Text="{me:Say g_broken}" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,2" Foreground="{DynamicResource Text}"/>
+          <TextBlock Text="{me:Say g_broken_text}" Style="{StaticResource PageText}" Margin="0"/>
+          <TextBlock TextWrapping="Wrap" Text="{me:Say g_closed}" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,2" Foreground="{DynamicResource Text}"/>
+          <TextBlock Text="{me:Say g_closed_text}" Style="{StaticResource PageText}" Margin="0"/>
+          <TextBlock TextWrapping="Wrap" Text="{me:Say g_tab}" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,2" Foreground="{DynamicResource Text}"/>
+          <TextBlock Text="{me:Say g_tab_text}" Style="{StaticResource PageText}" Margin="0"/>
+          <TextBlock TextWrapping="Wrap" Text="{me:Say g_youtube}" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,2" Foreground="{DynamicResource Text}"/>
+          <TextBlock Text="{me:Say g_youtube_text}" Style="{StaticResource PageText}" Margin="0"/>
+          <TextBlock TextWrapping="Wrap" Text="{me:Say g_where}" FontSize="16" FontWeight="SemiBold" Margin="0,14,0,2" Foreground="{DynamicResource Text}"/>
+          <TextBlock Text="{me:Say g_where_text}" Style="{StaticResource PageText}" Margin="0"/>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>
