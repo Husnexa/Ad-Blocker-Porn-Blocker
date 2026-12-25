@@ -73,6 +73,8 @@ With the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) and [Inn
 
 Questions, problems or ideas: email **[support@husnexa.pk](mailto:support@husnexa.pk)** or [open an issue](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/issues).
 
+Website: **[husnexa.pk/apps/ad-blocker-porn-blocker](https://husnexa.pk/apps/ad-blocker-porn-blocker/)**
+
 ## Licence
 
 [MIT](LICENSE). The block lists come from other projects, see [THIRD-PARTY.md](THIRD-PARTY.md).
