@@ -2,7 +2,7 @@
 
 A free Windows app that blocks ads and adult (18+) sites on the whole PC. No browser extension needed.
 
-[![Release](https://img.shields.io/github/v/release/Husnexa/Ad-Blocker-Porn-Blocker)](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/releases/latest)
+[![Release](https://img.shields.io/github/v/release/Husnexa/Ad-Blocker-Porn-Blocker)](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/releases/latest) [![Setup on a clean Windows](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/actions/workflows/setup.yml/badge.svg)](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/actions/workflows/setup.yml) [![MIT licence](https://img.shields.io/github/license/Husnexa/Ad-Blocker-Porn-Blocker)](LICENSE)
 
 **[Download for Windows 10 and 11](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/releases/latest)**
 
@@ -61,14 +61,20 @@ More help: [the guide](docs/GUIDE.md).
 - No account, no telemetry. The app asks GitHub for updates and sends nothing about you with it.
 - Removing the app also removes its data, its certificate and its network settings.
 
+## Build it yourself
+
+With the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) and [Inno Setup 6](https://jrsoftware.org/isinfo.php):
+
+```powershell
+.\scripts\build.ps1 -Setup
+```
+
 ## Support
 
 Questions, problems or ideas: email **[support@husnexa.pk](mailto:support@husnexa.pk)** or [open an issue](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/issues).
 
 ## Licence
 
-Free to use, see [LICENSE](LICENSE). Some parts come from other projects, see [THIRD-PARTY.md](THIRD-PARTY.md).
-
-This page holds the app and its guide. The source code is not published.
+[MIT](LICENSE). The block lists come from other projects, see [THIRD-PARTY.md](THIRD-PARTY.md).
 
 Crafted by **M. Husnan**

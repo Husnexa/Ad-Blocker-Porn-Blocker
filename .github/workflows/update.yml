@@ -1,6 +1,8 @@
 name: Update from GitHub
-# Started by hand after a release in the public repository: an older version finds it on GitHub, downloads it, checks it and becomes the new one.
+# After a release: an older version finds it on GitHub, downloads it, checks it and becomes the new one.
 on:
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: read
