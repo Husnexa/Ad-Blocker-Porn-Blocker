@@ -36,6 +36,13 @@ function Get-Address([string]$name, [string[]]$at) {
     try { (Resolve-DnsName $name -Type A -DnsOnly -ErrorAction Stop @where).IPAddress } catch { }
 }
 
+# Who has switched blocking off, or allowed this server, still gets it after an update. That must not look like a fault.
+function Test-MayBlock([string]$name) {
+    try { $saved = Get-Content -Raw (Join-Path $env:ProgramData 'AdBlockerGhost\choices.json') -ErrorAction Stop | ConvertFrom-Json } catch { return $true }
+    if ($saved.On -eq $false) { return $false }
+    -not ($saved.Choices.PSObject.Properties.Name | Where-Object { $_ -and ($name -eq $_ -or $name.EndsWith(".$_")) })
+}
+
 try {
     # Without internet, only the blocker itself can be tried.
     $online = -not $Remove -and [bool](Get-Address 'www.microsoft.com')
@@ -47,9 +54,11 @@ try {
     Start-Service $service
     # The internet has to work through it, otherwise everything goes back at once.
     $works = $false
+    $blocks = Test-MayBlock 'securepubads.g.doubleclick.net'
     foreach ($try in 1..15) {
         Start-Sleep 1
-        $works = if ($online) { (Get-Address 'www.microsoft.com') -and (Get-Address 'securepubads.g.doubleclick.net') -contains '0.0.0.0' }
+        $works = if (-not $blocks) { (Get-Service $service).Status -eq 'Running' -and (-not $online -or ((Get-Address 'www.microsoft.com') -and (Get-Address 'www.microsoft.com' '127.0.0.1'))) }
+        elseif ($online) { (Get-Address 'www.microsoft.com') -and (Get-Address 'securepubads.g.doubleclick.net') -contains '0.0.0.0' }
         else { (Get-Address 'securepubads.g.doubleclick.net' '127.0.0.1') -contains '0.0.0.0' }
         if ($works) { break }
     }

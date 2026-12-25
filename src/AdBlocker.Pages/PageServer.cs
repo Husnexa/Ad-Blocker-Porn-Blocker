@@ -2,6 +2,7 @@ using System.Buffers;
 using System.IO.Compression;
 using System.IO.Pipelines;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -27,6 +28,9 @@ public sealed class PageServer : IAsyncDisposable
     public const string ProxyFile = "/ad-blocker-ghost.pac";
     /// <summary>The whole path of the proxy file. A path that cannot be guessed keeps the sites in it from others.</summary>
     public string ProxyPath { get; set; } = ProxyFile;
+    // Kestrel cannot send a header longer than one HTTP/2 frame (16,384 bytes); Gemini's security policy is. Such sites get HTTP/1.1.
+    private const int LongestHeader = 16_000;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _longHeaders = new(StringComparer.OrdinalIgnoreCase);
     private const string HostKey = "ghost.host", WhyKey = "ghost.why";
     private static readonly HashSet<string> OnlyForOneHop = new(StringComparer.OrdinalIgnoreCase)
         { "Connection", "Keep-Alive", "Proxy-Connection", "Proxy-Authorization", "Proxy-Authenticate", "Transfer-Encoding", "TE", "Trailer", "Upgrade", "Host" };
@@ -96,6 +100,10 @@ public sealed class PageServer : IAsyncDisposable
                 {
                     ServerCertificateSelector = (connection, _) =>
                         _authority.For((string)connection!.Items[HostKey]!),
+                    OnAuthenticate = (connection, tls) =>
+                    {
+                        if (_longHeaders.ContainsKey((string)connection.Items[HostKey]!)) tls.ApplicationProtocols = [System.Net.Security.SslApplicationProtocol.Http11];
+                    },
                 });
             });
         });
@@ -362,9 +370,19 @@ public sealed class PageServer : IAsyncDisposable
                 AskAgain(context, true);
                 return;
             }
+            var tooLong = HttpProtocol.IsHttp2(request.Protocol) && answer.Headers.NonValidated.Concat(answer.Content.Headers.NonValidated).Any(h => IsTooLong(h.Key, h.Value));
+            if (tooLong)
+            {
+                if (_longHeaders.Count < 5000) _longHeaders[host] = true;
+                if (isPage)
+                {
+                    AskAgain(context, true); // on a new connection, which takes headers of any length
+                    return;
+                }
+            }
             var response = context.Response;
             response.StatusCode = (int)answer.StatusCode;
-            CopyHeaders(answer, response);
+            CopyHeaders(answer, response, tooLong);
             if (upgrade is not null && answer.StatusCode == HttpStatusCode.SwitchingProtocols)
             {
                 await Join(upgrade, answer, response, context.RequestAborted);
@@ -557,12 +575,15 @@ public sealed class PageServer : IAsyncDisposable
         return raw.StartsWith('/') ? raw : "/";
     }
 
-    private static void CopyHeaders(HttpResponseMessage answer, HttpResponse response)
+    private static bool IsTooLong(string name, HeaderStringValues values) => values.Any(v => name.Length + v.Length > LongestHeader);
+
+    private static void CopyHeaders(HttpResponseMessage answer, HttpResponse response, bool withoutLong)
     {
         foreach (var (name, values) in answer.Headers.NonValidated.Concat(answer.Content.Headers.NonValidated))
         {
             // Alt-Svc would send the browser around this program.
             if (OnlyForOneHop.Contains(name) || name.Equals("Alt-Svc", StringComparison.OrdinalIgnoreCase)) continue;
+            if (withoutLong && IsTooLong(name, values)) continue; // not a page, and the browser would get nothing at all
             response.Headers[name] = values.ToArray();
         }
     }

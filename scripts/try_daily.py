@@ -129,8 +129,37 @@ def bank():
     end(folder, p)
 
 
-with ThreadPoolExecutor(5) as t:
-    for job in [t.submit(f) for f in (yes, no, other, parts, bank)]:
+def long_header():
+    # Gemini's security policy is longer than one HTTP/2 frame: its page did not open at all.
+    folder = tempfile.mkdtemp(prefix="ghost-")
+    sites, words = os.path.join(folder, "sites"), os.path.join(folder, "list.txt")
+    os.mkdir(sites)
+    rule = "img-src 'self' " + " ".join(f"https://a{i}.example" for i in range(1000)) + "; object-src 'none'"
+    for name, text in {"long.example_in.html": "<!DOCTYPE html><html><head><title>Long</title>made-up", "long.example_in.json": '{"made": "up"}'}.items():
+        with open(os.path.join(sites, name), "w") as f:
+            f.write(text)
+        with open(os.path.join(sites, name + ".csp"), "w") as f:
+            f.write(rule)
+    with open(os.path.join(sites, "long.example_data.html"), "w") as f:
+        f.write("<!DOCTYPE html><html><head><title>Data</title></head><body><script>const x = new XMLHttpRequest(); x.open('GET', '/in.json', false); x.send(); document.body.append('got ' + JSON.parse(x.response).made)</script>")
+    with open(words, "w") as f:
+        f.write("0.0.0.0 ads.example\n")
+    p = subprocess.Popen([exe, "--try", folder, words, "40"], creationflags=0x08000000, env={**os.environ, "GHOST_SITES": sites})
+    check("long header: the program starts", until(lambda: read(folder, "ready.txt").count("\n") > 0, 20))
+    port, pin = read(folder, "ready.txt").split("\n")[:2]
+    page = subprocess.run(["curl", "-ski", "-m", "15", "-H", "Sec-Fetch-Dest: document", "--proxy", f"http://127.0.0.1:{port}", "https://long.example/in.html"], capture_output=True, text=True, creationflags=0x08000000).stdout
+    check("long header: the page keeps its whole policy", "made-up" in page and "a999.example" in page)
+    chrome = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+    if os.path.exists(chrome):
+        def opened(name):
+            return subprocess.run([chrome, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={folder}\\{name}", f"--proxy-server=http://127.0.0.1:{port}", f"--ignore-certificate-errors-spki-list={pin.strip()}", "--dump-dom", f"https://long.example/{name}.html"], capture_output=True, text=True, timeout=40, creationflags=0x08000000).stdout
+        check("long header: Chrome gets data over HTTP/2", "got up" in opened("data"))  # first: afterwards this site has HTTP/1.1
+        check("long header: Chrome opens the page", "made-up" in opened("in"))
+    end(folder, p)
+
+
+with ThreadPoolExecutor(6) as t:
+    for job in [t.submit(f) for f in (yes, no, other, parts, bank, long_header)]:
         job.result()
 print("ALL OK" if not bad else f"{len(bad)} FAILED")
 raise SystemExit(bool(bad))

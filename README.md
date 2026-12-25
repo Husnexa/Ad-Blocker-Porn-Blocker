@@ -36,7 +36,7 @@ A made-up page, opened without the app and then through it.
 
 ## Install
 
-1. Download `Ad-Blocker-Porn-Blocker-Setup-0.1.0.exe` from the [releases page](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/releases/latest).
+1. Download `Ad-Blocker-Porn-Blocker-Setup-0.1.1.exe` from the [releases page](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/releases/latest).
 2. Open it. Windows may say **Windows protected your PC** or **Unknown publisher**, because the setup has no paid signature yet. Compare the file with `SHA256SUMS.txt`, then press **More info** and **Run anyway**.
 3. Close your browser completely and open it again.
 

@@ -86,6 +86,12 @@ if ($Older) {
     Test-That 'the certificate stays the same' { (Get-Roots).Count -eq 1 -and (Get-Roots).Thumbprint -eq $root }
     Test-That 'Chrome opens a cleaned page after the update' { $null = Wait-Until { (Get-ProxyFile) -match 'ghost' }; Wait-Until { (Get-Page) -match 'adsbygoogle' } 3 }
     Test-That 'the DNS stays with the app' { (Get-Dns) -eq $before }
+    $null = Send-Word 'off'
+    Test-That 'switched off, adverts have their address' { Wait-Until { $a = Get-Address 'securepubads.g.doubleclick.net'; $a -and $a -notcontains '0.0.0.0' } 20 }
+    Test-That 'setup while it is switched off ends without an error' { (Invoke-Program (Resolve-Path $Setup).Path '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART') -eq 0 }
+    Test-That 'the service runs, and it stays switched off' { Wait-Until { (Get-Service AdBlockerGhost).Status -eq 'Running' -and -not (Send-Word 'look').On } }
+    $null = Send-Word 'on'
+    Test-That 'switched on again, an advert server is blocked' { Wait-Until { (Get-Address 'securepubads.g.doubleclick.net') -contains '0.0.0.0' } 20 }
     Test-That 'Windows lists it once after the update' { @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -match 'Ad Blocker & Porn Blocker').Count -eq 1 }
 }
 

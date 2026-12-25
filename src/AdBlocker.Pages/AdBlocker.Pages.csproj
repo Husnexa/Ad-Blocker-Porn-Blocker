@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>..\AdBlocker\Assets\icon.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <AssemblyTitle>Ad Blocker &amp; Porn Blocker</AssemblyTitle>
     <Product>Ad Blocker &amp; Porn Blocker</Product>
     <Company>M. Husnan</Company>
