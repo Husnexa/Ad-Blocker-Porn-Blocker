@@ -97,7 +97,9 @@ Some ads can stay. A site can put a video advert into the film file itself, and 
 
 ## How do I learn about an update?
 
-The app looks for a new version once a day. When there is one, Windows shows a note in the corner, once for each version, and the ghost beside the clock gets a red dot. Click the note or open the app, then press **Update**. Nothing is installed without your click. You can switch this off in **Options**, **Look for updates**.
+The app looks for a new version once a day and each time you open its window. When there is one, a blue bar at the top of the window says so on every page: press **Update** there. If the window is closed, Windows shows a note in the corner, once for each version, and the ghost beside the clock gets a red dot. Click the note to open the window. Nothing is installed without your click. You can switch this off in **Options**, **Look for updates**.
+
+<img src="images/window-update-light.png" alt="The main window with a blue bar on top: Version 1.2.0 is here, and an Update button" width="640">
 
 ## What the app changes on this PC
 
@@ -116,4 +118,4 @@ Open an issue on GitHub with the address of the site, your browser, and what you
 
 The app follows the language of Windows. To choose another one, open **Options** and pick it under **Language**. There are 67: Afrikaans, Albanian, Amharic, Arabic, Armenian, Azerbaijani, Bengali, Bulgarian, Burmese, Catalan, Chinese (simplified), Chinese (traditional), Croatian, Czech, Danish, Dutch, English, Estonian, Filipino, Finnish, French, Georgian, German, Greek, Gujarati, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Kannada, Kazakh, Khmer, Korean, Latvian, Lithuanian, Macedonian, Malay, Malayalam, Marathi, Nepali, Norwegian, Pashto, Persian, Polish, Portuguese (Brazil), Portuguese (Portugal), Punjabi, Romanian, Russian, Serbian, Sindhi, Sinhala, Slovak, Slovenian, Spanish, Swahili, Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Uzbek, Vietnamese. The page shown in place of a blocked site and the note about stopped tabs use the same language. The setup opens in the language of Windows too.
 
-Each language is one text file in `src/AdBlocker.Core/Words`. A correction there is all that is needed.
+If a word is wrong in your language, please write to support@husnexa.pk.

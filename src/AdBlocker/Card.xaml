@@ -12,12 +12,12 @@
       </CheckBox>
 
       <StackPanel x:Name="MainPage">
-        <Border x:Name="UpdateBar" CornerRadius="12" Margin="0,12,0,0" Padding="12,8,8,8" Background="{DynamicResource Raised}">
+        <Border x:Name="UpdateBar" CornerRadius="12" Margin="0,12,0,0" Padding="12,8,8,8" Background="{DynamicResource Accent}">
           <DockPanel>
             <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Content="{me:Say update}" VerticalAlignment="Center" Click="OnUpdate"/>
             <StackPanel VerticalAlignment="Center">
-              <TextBlock x:Name="UpdateText" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
-              <TextBlock x:Name="UpdateSays" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
+              <TextBlock x:Name="UpdateText" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Knob}"/>
+              <TextBlock x:Name="UpdateSays" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Knob}"/>
             </StackPanel>
           </DockPanel>
         </Border>

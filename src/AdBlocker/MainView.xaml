@@ -20,19 +20,21 @@
       </DockPanel>
     </Border>
 
-    <Grid Margin="30,22,30,22">
+    <DockPanel Margin="30,22,30,22">
+      <!-- A newer version: above every page, so that nobody misses it -->
+      <Border x:Name="UpdateBar" DockPanel.Dock="Top" CornerRadius="12" Margin="0,0,0,18" Padding="16,12,12,12" Background="{DynamicResource Accent}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" FontSize="14" Content="{me:Say update}" Margin="12,0,0,0" VerticalAlignment="Center" Click="OnUpdate"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="UpdateText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Knob}" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="UpdateSays" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Knob}"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <Grid>
       <!-- Home -->
       <ScrollViewer x:Name="Home" VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel>
-          <Border x:Name="UpdateBar" CornerRadius="12" Margin="0,0,0,16" Padding="14,9,9,9" Background="{DynamicResource Raised}">
-            <DockPanel>
-              <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Content="{me:Say update}" VerticalAlignment="Center" Click="OnUpdate"/>
-              <StackPanel VerticalAlignment="Center">
-                <TextBlock x:Name="UpdateText" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
-                <TextBlock x:Name="UpdateSays" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Text2}"/>
-              </StackPanel>
-            </DockPanel>
-          </Border>
           <DockPanel>
             <me:Ghost x:Name="Buddy" DockPanel.Dock="Left" Height="172" Margin="-40,0,28,0"/>
             <StackPanel VerticalAlignment="Center">
@@ -178,6 +180,7 @@
           <TextBlock Text="{me:Say g_where_text}" Style="{StaticResource PageText}" Margin="0"/>
         </StackPanel>
       </ScrollViewer>
-    </Grid>
+      </Grid>
+    </DockPanel>
   </DockPanel>
 </UserControl>

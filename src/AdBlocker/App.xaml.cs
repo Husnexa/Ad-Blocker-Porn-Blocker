@@ -29,9 +29,9 @@ public partial class App : Application
                 var name = color.ToLowerInvariant();
                 foreach (var (on, update, file) in new[] { (true, false, "on"), (false, false, "off"), (true, true, "update") })
                     Picture(new Card(new ExampleGhost(on), new Options(), Watch(update), () => { }, () => { }), Path.Combine(folder, $"{file}-{name}.png"));
-                foreach (var page in new[] { "home", "blocked", "sites", "options", "guide" })
+                foreach (var page in new[] { "home", "blocked", "sites", "options", "guide", "update" })
                 {
-                    var view = new MainView(new ExampleGhost(true), new Options { LeaveAlone = ["my-shop.example"] }, Watch(false), () => { }) { Width = 860, Height = 570 };
+                    var view = new MainView(new ExampleGhost(true), new Options { LeaveAlone = ["my-shop.example"] }, Watch(page == "update"), () => { }) { Width = 860, Height = 570 };
                     view.Go(page);
                     Picture(view, Path.Combine(folder, $"window-{page}-{name}.png"));
                 }
@@ -106,6 +106,7 @@ public partial class App : Application
             }
             if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
             _window.Activate();
+            if (_options.LookForUpdates) await _updates.LookNow();
         }
         if (pipe != Pipe.Name) return; // a test
         PagesProgram.Keep(_options);

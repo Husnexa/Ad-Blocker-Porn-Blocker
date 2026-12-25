@@ -36,6 +36,7 @@ static class Press
     }
 
     static T Wait<T>(Task<T> task) { while (!task.IsCompleted) Pump(10); return task.Result; }
+    static void Finish(Task task) { while (!task.IsCompleted) Pump(10); }
 
     static IEnumerable<T> All<T>(DependencyObject at) where T : DependencyObject
     {
@@ -174,6 +175,19 @@ static class Press
             web = () => new(HttpStatusCode.OK) { Content = new StringContent($$"""{"tag_name":"v9.0.0","assets":[{"name":"X-Setup.exe","browser_download_url":"{{at}}X-Setup.exe"},{"name":"SHA256SUMS.txt","browser_download_url":"{{at}}SHA256SUMS.txt"}]}""") };
             Click(Find<Button>("CheckNow"), reader); Pump(150);
             Check($"{how}: Check now, newer version shown", Find<UIElement>("UpdateBar").Visibility == Visibility.Visible && Find<Button>("CheckNow").Content as string == "Update");
+            foreach (var name in new[] { "GoHome", "GoBlocked", "GoSites", "GoGuide", "GoOptions" })
+            {
+                Go(name);
+                var bar = Find<FrameworkElement>("UpdateBar"); var update = All<Button>(bar).Single();
+                Check($"{how}: the newer version is on top at {name}", bar.ActualHeight > 40 && update.Content as string == "Update" && bar.TransformToAncestor(view).Transform(new Point()).Y < 40);
+            }
+            var fresh = new UpdateWatch(new Updates(new HttpClient(new Web(() => web()))));
+            Finish(fresh.LookNow());
+            Check($"{how}: opening the window looks for a newer version", fresh.Found is not null);
+            var asked = 0;
+            var calm = new UpdateWatch(new Updates(new HttpClient(new Web(() => { asked++; return new(HttpStatusCode.NotFound); }))));
+            Finish(calm.LookNow()); Finish(calm.LookNow());
+            Check($"{how}: opening it again right away does not ask again", asked == 1);
             var told = new Options();
             Check($"{how}: Windows tells about a newer version once", updates.IsNews(told) && !updates.IsNews(told) && !new UpdateWatch().IsNews(new Options()));
             web = () => throw new HttpRequestException("no internet"); Click(Find<Button>("CheckNow"), reader); Pump(150);
@@ -239,7 +253,10 @@ static class Press
                 }
             }
             foreach (var page in new[] { "home", "blocked", "sites", "options", "guide" }) { view.Go(page); Look(view, page); }
-            var card = new Card(ghost, options, watch, () => { }, () => { });
+            var newer = new MainView(ghost, options, UpdateWatch.Example(), () => { }); // the same with the bar of a newer version
+            using (var third = Show(newer, 640, 460)) foreach (var page in new[] { "home", "blocked", "sites" }) { newer.Go(page); Look(newer, "newer version, " + page); }
+            newer.Leave();
+            var card = new Card(ghost, options, UpdateWatch.Example(), () => { }, () => { });
             using var small = Show(card, 340, 900);
             Look(card, "card");
             Check($"{code}: nothing cut off", cut.Count == 0);

@@ -2,7 +2,7 @@
 
 A free Windows app that blocks ads and adult (18+) sites on the whole PC. No browser extension needed.
 
-[![Release](https://img.shields.io/github/v/release/Husnexa/Ad-Blocker-Porn-Blocker)](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/releases/latest) [![Setup on a clean Windows](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/actions/workflows/setup.yml/badge.svg)](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/actions/workflows/setup.yml) [![MIT licence](https://img.shields.io/github/license/Husnexa/Ad-Blocker-Porn-Blocker)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Husnexa/Ad-Blocker-Porn-Blocker)](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/releases/latest)
 
 **[Download for Windows 10 and 11](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/releases/latest)**
 
@@ -26,7 +26,7 @@ A made-up page, opened without the app and then through it.
 - **Blocks about 965,000 adult sites** when you switch it on in **Options**.
 - **Covers nude pictures and videos on every site** (Chrome and Edge), also on X, Tumblr and Reddit. Covered videos make no sound. The app looks at them on your PC; no picture leaves it.
 - **Speaks 67 languages** and follows the language of Windows.
-- **Tells you about updates** with a Windows note and installs them only when you press the button.
+- **Tells you about updates** at the top of its window and with a Windows note, and installs them only when you press the button.
 
 <img src="docs/images/covered-post.png" alt="A covered post: a blurred area with the ghost, the sign 18+ and the words Blocked by Ad Blocker &amp; Porn Blocker" width="480">
 
@@ -36,7 +36,7 @@ A made-up page, opened without the app and then through it.
 
 ## Install
 
-1. Download `Ad-Blocker-Porn-Blocker-Setup-0.1.1.exe` from the [releases page](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/releases/latest).
+1. Download `Ad-Blocker-Porn-Blocker-Setup-0.1.2.exe` from the [releases page](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/releases/latest).
 2. Open it. Windows may say **Windows protected your PC** or **Unknown publisher**, because the setup has no paid signature yet. Compare the file with `SHA256SUMS.txt`, then press **More info** and **Run anyway**.
 3. Close your browser completely and open it again.
 
@@ -61,20 +61,14 @@ More help: [the guide](docs/GUIDE.md).
 - No account, no telemetry. The app asks GitHub for updates and sends nothing about you with it.
 - Removing the app also removes its data, its certificate and its network settings.
 
-## Build it yourself
-
-With the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) and [Inno Setup 6](https://jrsoftware.org/isinfo.php):
-
-```powershell
-.\scripts\build.ps1 -Setup
-```
-
 ## Support
 
 Questions, problems or ideas: email **[support@husnexa.pk](mailto:support@husnexa.pk)** or [open an issue](https://github.com/Husnexa/Ad-Blocker-Porn-Blocker/issues).
 
 ## Licence
 
-[MIT](LICENSE). The block lists come from other projects, see [THIRD-PARTY.md](THIRD-PARTY.md).
+Free to use, see [LICENSE](LICENSE). Some parts come from other projects, see [THIRD-PARTY.md](THIRD-PARTY.md).
+
+This page holds the app and its guide. The source code is not published.
 
 Crafted by **M. Husnan**

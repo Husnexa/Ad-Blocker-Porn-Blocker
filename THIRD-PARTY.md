@@ -6,8 +6,8 @@
 | [The Block List Project](https://github.com/blocklistproject/Lists) | adult sites | Unlicense, the list itself says MIT |
 | [Anti-Porn HOSTS File](https://github.com/4skinSkywalker/Anti-Porn-HOSTS-File) | adult sites | MIT |
 | [NSFWJS](https://github.com/infinitered/nsfwjs) | finds the pictures that may be nude | MIT, Copyright (c) 2019 Infinite Red, Inc. |
-| [nsfw-image-detection-384](https://huggingface.co/Marqo/nsfw-image-detection-384) by Marqo | decides about them; changed: packed into one byte for each weight | Apache 2.0, see the file `LICENSE-Marqo` (in the program folder, and here in `src/AdBlocker.Pages/Eye`) |
-| [RFC 6386](https://www.rfc-editor.org/rfc/rfc6386) | the tables for opening WebP pictures in `WebP.cs` | BSD, Copyright (c) 2010, 2011, Google Inc. |
+| [nsfw-image-detection-384](https://huggingface.co/Marqo/nsfw-image-detection-384) by Marqo | decides about them; changed: packed into one byte for each weight | Apache 2.0, see the file [LICENSE-Marqo](licenses/LICENSE-Marqo) (also in the program folder) |
+| [RFC 6386](https://www.rfc-editor.org/rfc/rfc6386) | the tables for opening WebP pictures | BSD, Copyright (c) 2010, 2011, Google Inc. |
 | [.NET 8](https://github.com/dotnet/runtime), WPF and ASP.NET Core | run the app | MIT, Copyright (c) .NET Foundation and Contributors |
 | [Inno Setup](https://jrsoftware.org/isinfo.php) | the setup | Inno Setup licence |
 

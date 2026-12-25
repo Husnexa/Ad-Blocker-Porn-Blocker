@@ -6,7 +6,7 @@ using AdBlocker.Core;
 
 namespace AdBlocker;
 
-/// <summary>Looks for a new version once a day and installs it when the user asks for it. Never by itself.</summary>
+/// <summary>Looks for a new version once a day and when the window is opened, and installs it when the user asks for it. Never by itself.</summary>
 public sealed class UpdateWatch(Updates? updates = null)
 {
     private readonly Updates _updates = updates ?? new(Updates.NewClient());
@@ -24,6 +24,9 @@ public sealed class UpdateWatch(Updates? updates = null)
 
     /// <summary>Once a day. Without internet, for example right after the start of Windows, again an hour later.</summary>
     public Task LookIfDue() => DateTime.UtcNow - _reached < TimeSpan.FromHours(23.5) ? Task.CompletedTask : Look(false);
+
+    /// <summary>When the window is opened, so that a new version shows there at once and not up to a day later.</summary>
+    public Task LookNow() => DateTime.UtcNow - _reached < TimeSpan.FromMinutes(10) ? Task.CompletedTask : Look(false);
 
     /// <summary>True once for each newer version.</summary>
     public bool IsNews(Options options)
