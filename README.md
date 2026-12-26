@@ -75,7 +75,7 @@ Questions, problems or ideas: email **[support@husnexa.pk](mailto:support@husnex
 
 Website: **[husnexa.pk/apps/ad-blocker-porn-blocker](https://husnexa.pk/apps/ad-blocker-porn-blocker/)**
 
-## Licence
+## License
 
 [MIT](LICENSE). The block lists come from other projects, see [THIRD-PARTY.md](THIRD-PARTY.md).
 
