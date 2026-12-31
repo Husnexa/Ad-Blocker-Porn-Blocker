@@ -7,7 +7,8 @@ namespace AdBlocker.Core;
 public static class DnsMessage
 {
     public const int HeaderSize = 12;
-    private const ushort TypeA = 1, TypeAaaa = 28, TypeOpt = 41;
+    public const ushort TypeA = 1;
+    private const ushort TypeAaaa = 28, TypeOpt = 41;
     private const uint BlockedSeconds = 60;
 
     public readonly record struct Question(string Name, ushort Type, int End);
@@ -17,6 +18,7 @@ public static class DnsMessage
     public static bool IsReply(ReadOnlySpan<byte> message) => (message[2] & 0x80) != 0;
     public static bool IsCut(ReadOnlySpan<byte> message) => (message[2] & 0x02) != 0;
     public static int Code(ReadOnlySpan<byte> message) => message[3] & 0x0F;
+    public static int Answers(ReadOnlySpan<byte> message) => BinaryPrimitives.ReadUInt16BigEndian(message[6..]);
 
     /// <summary>Reads the question of an ordinary query, or null if it is anything else.</summary>
     public static Question? ReadQuestion(ReadOnlySpan<byte> message)
@@ -57,6 +59,17 @@ public static class DnsMessage
 
     /// <summary>"The server could not answer", so the program can try again.</summary>
     public static byte[] Failed(ReadOnlySpan<byte> query, Question question) => Head(query, question, 2, 0);
+
+    /// <summary>"The name is there, but it has nothing of this kind."</summary>
+    public static byte[] Nothing(ReadOnlySpan<byte> query, Question question) => Head(query, question, 0, 0);
+
+    /// <summary>The same query, but for the ordinary address of the name.</summary>
+    public static byte[] ForAddress(ReadOnlySpan<byte> query, Question question)
+    {
+        var other = query.ToArray();
+        BinaryPrimitives.WriteUInt16BigEndian(other.AsSpan(question.End - 4), TypeA);
+        return other;
+    }
 
     /// <summary>For a UDP client that takes less than the answer needs: ask again over TCP.</summary>
     public static byte[] Cut(ReadOnlySpan<byte> query, Question question)

@@ -74,6 +74,7 @@ jobs:
         run: |
           python scripts/try_daily.py; if ($LASTEXITCODE) { exit 1 }
           node scripts/try_popups.mjs; if ($LASTEXITCODE) { exit 1 }
+          node scripts/try_windows.mjs; if ($LASTEXITCODE) { exit 1 }
           node scripts/try_posts.mjs; if ($LASTEXITCODE) { exit 1 }
   try:
     needs: build

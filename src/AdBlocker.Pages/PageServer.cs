@@ -194,7 +194,7 @@ public sealed class PageServer : IAsyncDisposable
         response.StatusCode = 403;
         response.Headers.CacheControl = "no-store";
         if (context.Request.Headers["Sec-Fetch-Dest"] != "document") return;
-        response.Headers.ContentSecurityPolicy = "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
+        response.Headers.ContentSecurityPolicy = BlockedPage.Rule;
         response.ContentType = "text/html; charset=utf-8";
         await response.WriteAsync(BlockedPage.For(host, why), context.RequestAborted);
     }

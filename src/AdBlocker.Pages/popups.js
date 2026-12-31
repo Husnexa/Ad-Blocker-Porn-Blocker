@@ -144,6 +144,14 @@
   };
   guard(window);
 
+  // A page can open its own address that then sends on to a blocked site. That window closes itself (BlockedPage.cs) and says so here.
+  window.addEventListener('message', e => {
+    const from = e.data?.ghostStopped;
+    if (typeof from !== 'string' || from !== e.origin) return;
+    e.stopImmediatePropagation();
+    if (foreign(from)) tell(new URL(from));
+  });
+
   // Some adverts fetch an untouched "open" out of an empty frame.
   const seen = new WeakSet();
   const frame = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');

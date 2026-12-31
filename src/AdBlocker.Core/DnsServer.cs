@@ -168,7 +168,11 @@ public sealed class DnsServer : IAsyncDisposable
             NameBlocked?.Invoke(question.Name);
             return DnsMessage.Blocked(query, question);
         }
+        return await Look(query, question);
+    }
 
+    private async Task<byte[]> Look(byte[] query, DnsMessage.Question question)
+    {
         // Everything but the number of the query: the same question in the same form.
         var key = Convert.ToBase64String(query, 2, query.Length - 2);
         if (FromCache(key, DnsMessage.Id(query)) is { } known) return known;
@@ -181,10 +185,27 @@ public sealed class DnsServer : IAsyncDisposable
                 continue;
             }
             _silent.TryRemove(upstream, out _);
+            if (DnsMessage.Code(reply) == 3 && question.Type != DnsMessage.TypeA && await HasAddress(query, question) is { } seconds)
+            {
+                reply = DnsMessage.Nothing(query, question);
+                Keep(key, reply, [], seconds);
+                return reply;
+            }
             Remember(key, reply);
             return reply;
         }
         return DnsMessage.Failed(query, question);
+    }
+
+    /// <summary>
+    /// The hotspot of Windows says "no such name" when a name only has no address of the wanted kind, such as github.com with IPv6.
+    /// Windows then takes the whole name for missing. So the ordinary address is looked up before that is believed.
+    /// </summary>
+    /// <returns>How many seconds that address lives, or null if there is none.</returns>
+    private async Task<uint?> HasAddress(byte[] query, DnsMessage.Question question)
+    {
+        var reply = await Look(DnsMessage.ForAddress(query, question), question with { Type = DnsMessage.TypeA });
+        return DnsMessage.Code(reply) == 0 && DnsMessage.Answers(reply) > 0 ? DnsMessage.Lifetimes(reply)?.Shortest : null;
     }
 
     /// <summary>A server that did not answer three times in a row comes last for half a minute, so not every site waits for it.</summary>
@@ -253,15 +274,21 @@ public sealed class DnsServer : IAsyncDisposable
     private void Remember(string key, byte[] reply)
     {
         // 0 is an answer, 3 is "no such name". Errors are asked again.
-        if (DnsMessage.Code(reply) is not (0 or 3) || DnsMessage.Lifetimes(reply) is not { Shortest: > 0 } found) return;
+        if (DnsMessage.Code(reply) is not (0 or 3) || DnsMessage.Lifetimes(reply) is not { } found) return;
+        Keep(key, reply, found.Offsets, found.Shortest);
+    }
+
+    private void Keep(string key, byte[] reply, int[] lifetimes, uint seconds)
+    {
+        if (seconds == 0) return;
         var now = Environment.TickCount64;
         if (_cache.Count >= CacheLimit)
         {
             foreach (var old in _cache) if (now >= old.Value.EndsAt) _cache.TryRemove(old.Key, out _);
             if (_cache.Count >= CacheLimit) _cache.Clear();
         }
-        _cache[key] = new Remembered((byte[])reply.Clone(), found.Offsets, now,
-            now + Math.Min(found.Shortest, LongestCacheSeconds) * 1000L);
+        _cache[key] = new Remembered((byte[])reply.Clone(), lifetimes, now,
+            now + Math.Min(seconds, LongestCacheSeconds) * 1000L);
     }
 
     private static async Task<byte[]> ReadFramed(Stream stream, CancellationToken stop)

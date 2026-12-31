@@ -10,6 +10,13 @@ public static class BlockedPage
 {
     private static readonly string Picture = ReadPicture();
 
+    // A window that a page opened by itself and that only leads here is of no use to anyone. It closes, and the page it came from says so (popups.js).
+    private const string CloseItself = "if(opener&&history.length===1){opener.postMessage({ghostStopped:location.origin},'*');close()}";
+
+    /// <summary>The rule for this page: its own script and nothing else.</summary>
+    public static readonly string Rule = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-"
+        + Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(CloseItself))) + "'";
+
     private static string ReadPicture()
     {
         using var file = typeof(BlockedPage).Assembly.GetManifestResourceStream("ghost.png")!;
@@ -29,6 +36,7 @@ public static class BlockedPage
             <!DOCTYPE html>
             <html lang="{{Words.Tag}}" dir="{{(Words.RightToLeft ? "rtl" : "ltr")}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
             <title>{{title}}</title>
+            <script>{{CloseItself}}</script>
             <style>
             :root { color-scheme: light dark; --back: #fff; --text: #14181f; --quiet: #4f5968; --line: #dfe4eb; }
             @media (prefers-color-scheme: dark) { :root { --back: #090c12; --text: #f2f5f9; --quiet: #a3adbb; --line: #232b37; } }

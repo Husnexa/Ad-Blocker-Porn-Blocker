@@ -67,8 +67,12 @@ static class Press
         return true;
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetDpiForSystem();
+
     static HwndSource Show(FrameworkElement view, int width, int height)
     {
+        // Windows counts in dots of the screen, the view in its own units: on a screen at 150% the window has to be larger.
+        (width, height) = ((int)Math.Ceiling(width * GetDpiForSystem() / 96.0), (int)Math.Ceiling(height * GetDpiForSystem() / 96.0));
         var source = new HwndSource(new HwndSourceParameters("test") { Width = width, Height = height, WindowStyle = unchecked((int)0x80000000), PositionX = -30000, PositionY = -30000 }) { RootVisual = view };
         view.UpdateLayout();
         return source;

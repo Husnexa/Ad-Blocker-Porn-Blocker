@@ -105,6 +105,25 @@ rules.On = true;
 await using (var lost = new DnsServer(rules, [new IPEndPoint(IPAddress.Loopback, 9), upstream], 0))
     Check("server: second DNS server steps in", Answers((await lost.Answer(Query("example.com", 1)))!) > 0);
 
+// A hotspot of Windows: "no such name" where only the address of that kind is missing.
+await using (var hotspot = new Hotspot())
+await using (var behind = new DnsServer(rules, [hotspot.Address], 0))
+{
+    async Task<byte[]> Get(string name, ushort type, ushort id = 1) => (await behind.Answer(Query(name, type, id)))!;
+    var wrong = await Get("only4.test", 28, 5);
+    Check("hotspot: a name with no IPv6 address is not a missing name", DnsMessage.Code(wrong) == 0 && Answers(wrong) == 0 && DnsMessage.Id(wrong) == 5);
+    Check("hotspot: the same for an HTTPS record", DnsMessage.Code(await Get("only4.test", 65)) == 0);
+    Check("hotspot: its ordinary address is there", Answers(await Get("only4.test", 1)) == 1);
+    var asked = hotspot.Asked;
+    var kept = await Get("only4.test", 28, 9);
+    Check("hotspot: the corrected answer is remembered", hotspot.Asked == asked && DnsMessage.Code(kept) == 0 && DnsMessage.Id(kept) == 9);
+    Check("hotspot: a name that is not there stays missing", DnsMessage.Code(await Get("gone.test", 28)) == 3 && DnsMessage.Code(await Get("gone.test", 1)) == 3);
+    Check("hotspot: no address because the server fails is not taken for a name", DnsMessage.Code(await Get("broken.test", 28)) == 3);
+    asked = hotspot.Asked;
+    Check("hotspot: a blocked name stays blocked and is not asked", (await Get("ads.example.com", 28))[^16..].All(b => b == 0) && hotspot.Asked == asked);
+    Check("hotspot: a name with IPv6 is passed on", Answers(await Get("both.test", 28)) == 1);
+}
+
 var random = new Random(1);
 var crashed = false;
 for (var i = 0; i < 20000; i++)
